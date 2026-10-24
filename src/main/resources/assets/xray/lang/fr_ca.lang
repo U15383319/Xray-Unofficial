@@ -7,6 +7,7 @@ xray.single.cancel=Annuler
 xray.single.add=Ajouter
 xray.single.delete=Supprimer
 xray.single.save=Sauvegarder
+xray.single.auto_color=Couleur auto
 
 xray.color.red=Rouge
 xray.color.green=Vert
@@ -30,3 +31,6 @@ xray.message.config_missing=Le fichier de configuration est introuvable. Créati
 // "Toggle" doesn't exist. Toggle means both activate and disable. I translated it to activate.
 xray.config.toggle=Activer XRay
 xray.config.open=Ouvrir le menu de XRay
+xray.legend.more=+%d de plus
+xray.target.single=%1$s · à %2$d blocs
+xray.target.group=%1$s ×%2$d · à %3$d blocs

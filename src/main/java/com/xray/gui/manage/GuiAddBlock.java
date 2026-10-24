@@ -6,6 +6,7 @@ import com.xray.gui.utils.GuiBase;
 import com.xray.gui.utils.GuiSlider;
 import com.xray.reference.block.BlockData;
 import com.xray.reference.block.BlockItem;
+import com.xray.utils.BlockColorSampler;
 import com.xray.utils.OutlineColor;
 import com.xray.xray.Controller;
 import net.minecraft.block.Block;
@@ -37,11 +38,24 @@ public class GuiAddBlock extends GuiBase {
 	private BlockItem selectBlock;
 	private boolean oreNameCleared  = false;
 	private IBlockState state;
+	private OutlineColor autoColor;
 
 	public GuiAddBlock(BlockItem selectedBlock, @Nullable IBlockState state) {
 		super(false);
 		this.selectBlock = selectedBlock;
 		this.state = state;
+	}
+
+	/**
+	 * The state whose textures we pick the colour from: the one looked at, or the one the item places
+	 */
+	@SuppressWarnings("deprecation")
+	private IBlockState sampledState() {
+		if( this.state != null )
+			return this.state;
+
+		Block block = Block.getBlockFromItem(this.selectBlock.getItemStack().getItem());
+		return block.getStateFromMeta(this.selectBlock.getItemStack().getMetadata());
 	}
 
 	@Override
@@ -61,9 +75,13 @@ public class GuiAddBlock extends GuiBase {
 				blueSlider = new GuiSlider( 1, width / 2 - 100, height / 2 + 53, I18n.format("xray.color.blue"), 0, 255 )
 		);
 
-		redSlider.sliderValue   = 0.0F;
-		greenSlider.sliderValue = 0.654F;
-		blueSlider.sliderValue  = 1.0F;
+		// Start from a colour picked from the block's own textures, distinct from the ones already in use
+		if( autoColor == null )
+			autoColor = BlockColorSampler.pickFor( sampledState(), null );
+
+		redSlider.sliderValue   = autoColor.getRed() / 255f;
+		greenSlider.sliderValue = autoColor.getGreen() / 255f;
+		blueSlider.sliderValue  = autoColor.getBlue() / 255f;
 
 		oreName = new GuiTextField( 1, this.fontRenderer, width / 2 - 100 ,  height / 2 - 70, 202, 20 );
 		oreName.setText( this.selectBlock.getItemStack().getDisplayName() );

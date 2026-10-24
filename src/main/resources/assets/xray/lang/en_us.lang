@@ -12,8 +12,12 @@ xray.single.tools=Tools
 xray.single.close=Close
 xray.single.search=Search
 xray.single.help=Help
+xray.single.auto_color=Auto colour
 
 xray.overlay=XRay Active
+xray.legend.more=+%d more
+xray.target.single=%1$s · %2$d blocks away
+xray.target.group=%1$s ×%2$d · %3$d blocks away
 
 xray.color.red=Red
 xray.color.green=Green

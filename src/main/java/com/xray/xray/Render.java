@@ -1,30 +1,40 @@
 package com.xray.xray;
 
 import com.xray.Configuration;
-import com.xray.reference.block.BlockInfo;
+import com.xray.reference.block.BlockData;
 import com.xray.utils.PerfStats;
-import com.xray.utils.Utils;
 import net.minecraft.client.renderer.BufferBuilder;
-import net.minecraft.client.renderer.GLAllocation;
 import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.renderer.OpenGlHelper;
-import net.minecraft.client.renderer.WorldVertexBufferUploader;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
-import net.minecraft.client.renderer.vertex.VertexBuffer;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
 import java.nio.FloatBuffer;
-import java.util.ArrayList;
-import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicReference;
 
 public class Render
 {
-    // Written by the scan thread and block events, read when building geometry. Guarded by itself.
-    private static final List<BlockInfo> ores = new ArrayList<>();
+    /**
+     * How many blocks of an entry the last scan found, for the HUD legend
+     */
+    public static final class LegendEntry
+    {
+        public final BlockData entry;
+        public final int count;
+
+        public LegendEntry( BlockData entry, int count )
+        {
+            this.entry = entry;
+            this.count = count;
+        }
+    }
+
+    private static volatile List<LegendEntry> legend = Collections.emptyList();
+    // Touching blocks found by the last scan, closest first, to find the one being looked at
+    private static volatile List<ScanHits.Group> groups = Collections.emptyList();
 
     /**
      * Outline vertices built off the render thread, waiting to be uploaded. A buffer of null means
@@ -50,11 +60,8 @@ public class Render
     private static final AtomicReference<Geometry> pendingGeometry = new AtomicReference<>();
     private static final ConcurrentLinkedQueue<BufferBuilder> spareBuffers = new ConcurrentLinkedQueue<>();
 
-    // Render thread only: every outline in one VBO (or a display list without VBO support), relative to listOrigin
-    private static VertexBuffer vertexBuffer;
-    private static final WorldVertexBufferUploader UPLOADER = new WorldVertexBufferUploader();
-    private static int displayList = -1;
-    private static boolean listEmpty = true;
+    // Render thread only: every outline, relative to listOrigin
+    private static final LineMesh outlines = new LineMesh();
     private static int listOriginX, listOriginY, listOriginZ;
 
     private static final int GL_FRONT_AND_BACK = 1032;
@@ -63,26 +70,26 @@ public class Render
     private static final int GL_LINES = 1;
 
     // World camera captured during RenderWorldLastEvent, replayed once OptiFine's shader composite is done
-    private static final FloatBuffer deferredProjection = BufferUtils.createFloatBuffer( 16 );
-    private static final FloatBuffer deferredModelView = BufferUtils.createFloatBuffer( 16 );
+    private static final FloatBuffer projectionBuffer = BufferUtils.createFloatBuffer( 16 );
+    private static final FloatBuffer modelViewBuffer = BufferUtils.createFloatBuffer( 16 );
     private static boolean hasDeferred = false;
-    private static double deferredX, deferredY, deferredZ;
+    private static double cameraX, cameraY, cameraZ;
 
     /**
      * With an OptiFine shader pack active, anything drawn in RenderWorldLastEvent lands in the shader's
      * gbuffers and is wiped by the final composite. So we only remember the world camera here and do the
      * actual drawing in {@link #drawDeferredOres()}, after OptiFine has switched back to the fixed pipeline.
      */
-    public static void deferOres( double playerX, double playerY, double playerZ )
+    public static void deferOres( double x, double y, double z )
     {
-        deferredProjection.clear();
-        deferredModelView.clear();
-        GlStateManager.getFloat( GL11.GL_PROJECTION_MATRIX, deferredProjection );
-        GlStateManager.getFloat( GL11.GL_MODELVIEW_MATRIX, deferredModelView );
+        projectionBuffer.clear();
+        modelViewBuffer.clear();
+        GlStateManager.getFloat( GL11.GL_PROJECTION_MATRIX, projectionBuffer );
+        GlStateManager.getFloat( GL11.GL_MODELVIEW_MATRIX, modelViewBuffer );
 
-        deferredX = playerX;
-        deferredY = playerY;
-        deferredZ = playerZ;
+        cameraX = x;
+        cameraY = y;
+        cameraZ = z;
         hasDeferred = true;
     }
 
@@ -99,16 +106,16 @@ public class Render
         GlStateManager.matrixMode( GL11.GL_PROJECTION );
         GlStateManager.pushMatrix();
         GlStateManager.loadIdentity();
-        deferredProjection.rewind();
-        GlStateManager.multMatrix( deferredProjection );
+        GlStateManager.multMatrix( projectionBuffer );
+        projectionBuffer.rewind();
 
         GlStateManager.matrixMode( GL11.GL_MODELVIEW );
         GlStateManager.pushMatrix();
         GlStateManager.loadIdentity();
-        deferredModelView.rewind();
-        GlStateManager.multMatrix( deferredModelView );
+        GlStateManager.multMatrix( modelViewBuffer );
+        modelViewBuffer.rewind();
 
-        drawOres( deferredX, deferredY, deferredZ );
+        drawOres( cameraX, cameraY, cameraZ );
 
         GlStateManager.popMatrix();
         GlStateManager.matrixMode( GL11.GL_PROJECTION );
@@ -120,39 +127,32 @@ public class Render
     }
 
     /**
-     * Replaces everything we draw with the result of a scan. Call {@link #buildGeometry} afterwards.
+     * @param entries sorted the way they should be listed
      */
-    public static void setOres( Collection<BlockInfo> found )
+    public static void setLegend( List<LegendEntry> entries )
     {
-        synchronized( ores ) {
-            ores.clear();
-            ores.addAll( found );
-        }
+        legend = Collections.unmodifiableList( entries );
     }
 
-    public static void addOre( BlockInfo info )
+    public static List<LegendEntry> getLegend()
     {
-        synchronized( ores ) {
-            ores.add( info );
-        }
-        Controller.requestGeometryRebuild();
+        return legend;
     }
 
-    public static void removeOre( BlockInfo info )
+    static void setGroups( List<ScanHits.Group> found )
     {
-        boolean removed;
-        synchronized( ores ) {
-            removed = ores.remove( info );
-        }
-        if( removed )
-            Controller.requestGeometryRebuild();
+        groups = Collections.unmodifiableList( found );
+    }
+
+    static List<ScanHits.Group> getGroups()
+    {
+        return groups;
     }
 
     public static void clearOres()
     {
-        synchronized( ores ) {
-            ores.clear();
-        }
+        legend = Collections.emptyList();
+        groups = Collections.emptyList();
         recycle( pendingGeometry.getAndSet( NO_GEOMETRY ) );
     }
 
@@ -166,10 +166,10 @@ public class Render
     }
 
     /**
-     * Turns the current blocks into outline vertices. Runs on the scan thread so the render thread only
-     * has to upload the result; vertices are relative to an origin near the camera to keep float precision.
+     * Turns the found blocks into outline vertices. Runs on the scan thread so the render thread only has
+     * to upload the result; vertices are relative to an origin near the camera to keep float precision.
      */
-    public static void buildGeometry( int originX, int originY, int originZ )
+    static void buildGeometry( ScanHits hits, int originX, int originY, int originZ )
     {
         long start = System.nanoTime();
 
@@ -178,12 +178,7 @@ public class Render
             buffer = new BufferBuilder( 262144 );
 
         buffer.begin( GL_LINES, DefaultVertexFormats.POSITION_COLOR );
-        buffer.setTranslation( -originX, -originY, -originZ );
-        synchronized( ores ) {
-            for( BlockInfo b : ores )
-                Utils.renderBlockBounding( buffer, b, (int) b.alpha );
-        }
-        buffer.setTranslation( 0, 0, 0 );
+        hits.writeOutlines( buffer, originX, originY, originZ, Configuration.mergeOutlines );
         buffer.finishDrawing();
 
         int vertexCount = buffer.getVertexCount();
@@ -208,17 +203,16 @@ public class Render
         if( geometry != null )
             upload( geometry );
 
-        if( !listEmpty )
+        if( !outlines.isEmpty() )
         {
             Profile.BLOCKS.apply(); // Sets GL state for block drawing
 
             GlStateManager.pushMatrix();
             GlStateManager.translate( listOriginX - playerX, listOriginY - playerY, listOriginZ - playerZ );
-            if( vertexBuffer != null )
-                drawVertexBuffer();
-            else
-                GlStateManager.callList( displayList );
+            drawLines( outlines, (float) Configuration.outlineThickness );
             GlStateManager.popMatrix();
+
+            Target.drawHighlight( playerX, playerY, playerZ );
 
             Profile.BLOCKS.clean();
         }
@@ -235,31 +229,15 @@ public class Render
     {
         long start = System.nanoTime();
 
-        listEmpty = geometry.vertexCount == 0;
-        if( geometry.buffer == null )
+        if( geometry.buffer == null ) {
+            outlines.clear();
             return;
+        }
 
         listOriginX = geometry.originX;
         listOriginY = geometry.originY;
         listOriginZ = geometry.originZ;
-
-        if( OpenGlHelper.vboSupported )
-        {
-            if( vertexBuffer == null )
-                vertexBuffer = new VertexBuffer( DefaultVertexFormats.POSITION_COLOR );
-
-            vertexBuffer.bufferData( geometry.buffer.getByteBuffer() );
-            geometry.buffer.reset();
-        }
-        else
-        {
-            if( displayList < 0 )
-                displayList = GLAllocation.generateDisplayLists( 1 );
-
-            GlStateManager.glNewList( displayList, GL11.GL_COMPILE );
-            UPLOADER.draw( geometry.buffer ); // also resets the buffer, an empty one draws nothing
-            GlStateManager.glEndList();
-        }
+        outlines.upload( geometry.buffer );
 
         recycle( geometry );
 
@@ -267,22 +245,22 @@ public class Render
             PerfStats.recordUpload( System.nanoTime() - start );
     }
 
-    private static void drawVertexBuffer()
+    /**
+     * Draws lines at the given width, on top of a wider pass that darkens what's behind them (by the vertex
+     * alpha, so it fades with the outline) to keep them readable on any background
+     */
+    static void drawLines( LineMesh mesh, float width )
     {
-        int stride = DefaultVertexFormats.POSITION_COLOR.getSize(); // 3 floats + 4 bytes
+        if( Configuration.outlineShadow )
+        {
+            GlStateManager.blendFunc( GlStateManager.SourceFactor.ZERO, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA );
+            GlStateManager.glLineWidth( width + 2 );
+            mesh.draw();
+            GlStateManager.blendFunc( GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA );
+        }
 
-        vertexBuffer.bindBuffer();
-        GlStateManager.glVertexPointer( 3, GL11.GL_FLOAT, stride, 0 );
-        GlStateManager.glColorPointer( 4, GL11.GL_UNSIGNED_BYTE, stride, 12 );
-        GlStateManager.glEnableClientState( GL11.GL_VERTEX_ARRAY );
-        GlStateManager.glEnableClientState( GL11.GL_COLOR_ARRAY );
-
-        vertexBuffer.drawArrays( GL_LINES );
-
-        vertexBuffer.unbindBuffer();
-        GlStateManager.glDisableClientState( GL11.GL_VERTEX_ARRAY );
-        GlStateManager.glDisableClientState( GL11.GL_COLOR_ARRAY );
-        GlStateManager.resetColor(); // the color array leaves the current color undefined
+        GlStateManager.glLineWidth( width );
+        mesh.draw();
     }
 
     /**

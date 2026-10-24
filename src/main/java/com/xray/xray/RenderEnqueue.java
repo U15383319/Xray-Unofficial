@@ -3,15 +3,12 @@ package com.xray.xray;
 import com.xray.Configuration;
 import com.xray.XRay;
 import com.xray.reference.block.BlockData;
-import com.xray.reference.block.BlockInfo;
 import com.xray.store.StateLookup;
 import com.xray.utils.PerfStats;
 import com.xray.utils.WorldRegion;
-import net.minecraft.block.state.IBlockState;
+import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
-import net.minecraft.world.chunk.Chunk;
-import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
 
 import java.util.*;
 
@@ -41,6 +38,9 @@ public class RenderEnqueue implements Runnable
 
 	private long visited = 0; // blocks looked at by the last scan, for PerfStats
 
+	// Size hint for the next scan's hit set
+	private static volatile int lastHitCount = 16;
+
 	/**
 	 * Use Controller.requestBlockFinder() to trigger a scan.
 	 * @return the number of blocks found
@@ -51,112 +51,43 @@ public class RenderEnqueue implements Runnable
             return 0; // no need to scan the region if there's nothing to find
         }
 
-		long visitedBlocks = 0;
-
 		final World world = XRay.mc.world;
-		final List<BlockInfo> renderQueue = new ArrayList<>();
+		final EntityPlayerSP player = XRay.mc.player;
+		if ( world == null || player == null )
+			return 0;
 
-		int lowBoundX, highBoundX, lowBoundY, highBoundY, lowBoundZ, highBoundZ;
+		// Only sections we haven't seen yet, or that changed, are actually scanned
+		visited = Controller.getSectionCache().update( world, box, lookup );
 
-		// Used for cleaning up the searching process
-		IBlockState currentState;
-		BlockData blockData;
+		final double px = player.posX, py = player.posY, pz = player.posZ;
+		final int radius = Controller.getRadius();
+		final ScanHits hits = new ScanHits( lastHitCount );
+		final Map<BlockData, int[]> counts = new IdentityHashMap<>();
 
-		// Loop on chunks (x, z)
-		for ( int chunkX = box.minChunkX; chunkX <= box.maxChunkX; chunkX++ )
-		{
-			// Pre-compute the extend bounds on X
-			int x = chunkX << 4; // lowest x coord of the chunk in block/world coordinates
-			lowBoundX = (x < box.minX) ? box.minX - x : 0; // lower bound for x within the extend
-			highBoundX = (x + 15 > box.maxX) ? box.maxX - x : 15;// and higher bound. Basically, we clamp it to fit the radius.
+		Controller.getSectionCache().forEachHit( world, box, (x, y, z, entry, shape) -> {
+			counts.computeIfAbsent( entry, e -> new int[1] )[0]++;
 
-			for ( int chunkZ = box.minChunkZ; chunkZ <= box.maxChunkZ; chunkZ++ )
-			{
-				// Time to getStore the chunk (16x256x16) and split it into 16 vertical extends (16x16x16)
-				Chunk chunk = world.getChunk( chunkX, chunkZ );
-				if (!chunk.isLoaded()) {
-					continue; // We won't find anything interesting in unloaded chunks
-				}
-				ExtendedBlockStorage[] extendsList = chunk.getBlockStorageArray();
-
-				// Pre-compute the extend bounds on Z
-				int z = chunkZ << 4;
-				lowBoundZ = (z < box.minZ) ? box.minZ - z : 0;
-				highBoundZ = (z + 15 > box.maxZ) ? box.maxZ - z : 15;
-
-				// Loop on the extends around the player's layer (6 down, 2 up)
-				for ( int curExtend = box.minChunkY; curExtend <= box.maxChunkY; curExtend++ )
-				{
-					ExtendedBlockStorage ebs = extendsList[curExtend];
-					if (ebs == null) // happens quite often!
-						continue;
-
-					// Pre-compute the extend bounds on Y
-					int y = curExtend << 4;
-					lowBoundY = (y < box.minY) ? box.minY - y : 0;
-					highBoundY = (y + 15 > box.maxY) ? box.maxY - y : 15;
-
-					// Now that we have an extend, let's check all its blocks
-					for ( int i = lowBoundX; i <= highBoundX; i++ ) {
-						for ( int j = lowBoundY; j <= highBoundY; j++ ) {
-							for ( int k = lowBoundZ; k <= highBoundZ; k++ ) {
-								currentState = ebs.get(i, j, k);
-								visitedBlocks++;
-
-								// Blacklisted and untracked states aren't in the lookup
-								blockData = lookup.get(currentState);
-								if( blockData == null || !blockData.isDrawing() )
-									continue;
-
-								// Calculate distance from player to block. Fade out futher away blocks
-								double alpha = !Configuration.shouldFade ? 255 : Math.max(0, ((Controller.getRadius() - XRay.mc.player.getDistance(x + i, y + j, z + k)) / Controller.getRadius() ) * 255);
-
-								// Push the block to the render queue
-								renderQueue.add(new BlockInfo(x + i, y + j, z + k, blockData.getColor().getColor(), alpha));
-							}
-						}
-					}
-				}
+			// Calculate distance from player to block. Fade out futher away blocks
+			double alpha = 255;
+			if ( Configuration.shouldFade ) {
+				double dx = x - px, dy = y - py, dz = z - pz;
+				alpha = Math.max(0, (radius - Math.sqrt(dx * dx + dy * dy + dz * dz)) / radius * 255);
 			}
-		}
-		final BlockPos playerPos = XRay.mc.player.getPosition();
-		renderQueue.sort((t, t1) -> Double.compare(t1.distanceSq(playerPos), t.distanceSq(playerPos)));
-		Render.setOres( renderQueue ); // Hand all our found blocks to Render for drawing
-		Render.buildGeometry( playerPos.getX(), playerPos.getY(), playerPos.getZ() );
 
-		visited = visitedBlocks;
-		return renderQueue.size();
-	}
+			hits.add( x, y, z, entry, shape, (int) alpha );
+		} );
+		lastHitCount = hits.size();
 
-	/**
-	 * Single-block version of blockFinder. Can safely be called directly
-	 * for quick block check.
-	 * @param pos the BlockPos to check
-	 * @param state the current state of the block
-	 * @param add true if the block was added to world, false if it was removed
-	 */
-	public static void checkBlock( BlockPos pos, IBlockState state, boolean add )
-	{
-		if ( !Controller.drawOres() )
-		    return; // just pass
+		List<Render.LegendEntry> legend = new ArrayList<>();
+		counts.forEach( (entry, count) -> legend.add( new Render.LegendEntry(entry, count[0]) ) );
+		legend.sort( (a, b) -> a.count != b.count ? Integer.compare(b.count, a.count) : Integer.compare(a.entry.getOrder(), b.entry.getOrder()) );
+		Render.setLegend( legend );
 
-		// Let's see if the block to check is one we monitor
-		BlockData data = Controller.getLookup().get(state);
-		if ( data != null )
-		{
-		    if( !add )
-		    {
-                Render.removeOre( new BlockInfo(pos, null, 0.0) );
-                return;
-            }
+		Render.setGroups( hits.groups( px, py, pz ) );
 
-            if( !data.isDrawing() )
-            	return;
+		final BlockPos origin = player.getPosition();
+		Render.buildGeometry( hits, origin.getX(), origin.getY(), origin.getZ() );
 
-			double alpha = !Configuration.shouldFade ? 255 : Math.max(0, ((Controller.getRadius() - XRay.mc.player.getDistance(pos.getX(), pos.getY(), pos.getZ())) / Controller.getRadius() ) * 255);
-
-            // the block was added to the world, let's add it to the drawing buffer
-            Render.addOre( new BlockInfo(pos, data.getColor().getColor(), alpha) );
-		}
+		return hits.size();
 	}
 }

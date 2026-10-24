@@ -5,8 +5,10 @@ import com.xray.gui.GuiSelectionScreen;
 import com.xray.gui.utils.GuiBase;
 import com.xray.gui.utils.GuiSlider;
 import com.xray.reference.block.BlockData;
+import com.xray.utils.BlockColorSampler;
 import com.xray.utils.OutlineColor;
 import com.xray.xray.Controller;
+import net.minecraft.block.Block;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.client.renderer.RenderHelper;
@@ -24,6 +26,7 @@ public class GuiEdit extends GuiBase
     private String storeKey;
 
     private static final int BUTTON_DELETE = 100;
+    private static final int BUTTON_AUTO_COLOR = 101;
     private static final int BUTTON_SAVE = 98;
     private static final int BUTTON_CANCEL = 99;
 
@@ -41,6 +44,7 @@ public class GuiEdit extends GuiBase
         // Called when the gui should be (re)created
         // Sidebar buttons for now
         this.buttonList.add( new GuiButton( BUTTON_DELETE, (width / 2) + 78, height / 2 - 60, 120, 20, I18n.format("xray.single.delete") ));
+        this.buttonList.add( new GuiButton( BUTTON_AUTO_COLOR, (width / 2) + 78, height / 2 - 38, 120, 20, I18n.format("xray.single.auto_color") ));
         this.buttonList.add( new GuiButton( BUTTON_CANCEL, (width / 2) + 78, height / 2 + 58, 120, 20, I18n.format("xray.single.cancel") ));
 
         // Bottom buttons
@@ -81,6 +85,14 @@ public class GuiEdit extends GuiBase
 
                 mc.player.closeScreen();
                 mc.displayGuiScreen( new GuiSelectionScreen() );
+                break;
+
+            case BUTTON_AUTO_COLOR:
+                // Same pick as when adding a block, ignoring this entry's own current colour
+                OutlineColor color = BlockColorSampler.pickFor( Block.getStateById(this.block.getStateId()), this.block );
+                redSlider.sliderValue   = color.getRed() / 255f;
+                greenSlider.sliderValue = color.getGreen() / 255f;
+                blueSlider.sliderValue  = color.getBlue() / 255f;
                 break;
 
             case BUTTON_DELETE:

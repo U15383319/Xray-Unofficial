@@ -5,29 +5,28 @@ import com.xray.utils.OptiFineCompat;
 import com.xray.utils.PerfStats;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
-import net.minecraftforge.event.world.BlockEvent;
-import net.minecraftforge.event.world.ChunkEvent;
+import net.minecraftforge.event.world.WorldEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 
 public class Events
 {
 	@SubscribeEvent
-	public void pickupItem( BlockEvent.BreakEvent event )
+	public void worldLoad( WorldEvent.Load event )
 	{
-		RenderEnqueue.checkBlock( event.getPos(), event.getState(), false);
+		// The client world tells us about block changes and received chunks, see WorldListener
+		if ( event.getWorld().isRemote )
+		{
+			event.getWorld().addEventListener( new WorldListener() );
+			Controller.getSectionCache().invalidateAll();
+		}
 	}
 
 	@SubscribeEvent
-	public void placeItem( BlockEvent.PlaceEvent event )
+	public void worldUnload( WorldEvent.Unload event )
 	{
-		RenderEnqueue.checkBlock( event.getPos(), event.getState(), true);
-	}
-
-	@SubscribeEvent
-	public void chunkLoad( ChunkEvent.Load event )
-	{
-		Controller.requestBlockFinder( true );
+		if ( event.getWorld().isRemote )
+			Controller.getSectionCache().invalidateAll();
 	}
 
 	@SubscribeEvent
@@ -35,7 +34,8 @@ public class Events
 	{
 		if ( event.phase == TickEvent.Phase.END )
 		{
-			Controller.requestBlockFinder( false );
+			// Rescan when we moved, or straight away when blocks or chunks around us changed
+			Controller.requestBlockFinder( Controller.getSectionCache().hasDirty() );
 		}
 	}
 
@@ -51,12 +51,14 @@ public class Events
 			double y = XRay.mc.player.prevPosY + ( XRay.mc.player.posY - XRay.mc.player.prevPosY ) * f;
 			double z = XRay.mc.player.prevPosZ + ( XRay.mc.player.posZ - XRay.mc.player.prevPosZ ) * f;
 
+			if ( OptiFineCompat.isShadowPass() )
+				return;
+
+			Target.update( XRay.mc.getRenderViewEntity() != null ? XRay.mc.getRenderViewEntity() : XRay.mc.player, f );
+
 			// OptiFine shaders would swallow lines drawn now, draw them once the composite is finished instead
 			if ( OptiFineCompat.isShaderPackActive() )
-			{
-				if ( !OptiFineCompat.isShadowPass() )
-					Render.deferOres( x, y, z );
-			}
+				Render.deferOres( x, y, z );
 			else
 				Render.drawOres( x, y, z );
 		}

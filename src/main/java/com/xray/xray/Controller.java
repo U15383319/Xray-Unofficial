@@ -9,7 +9,6 @@ import com.xray.utils.WorldRegion;
 import net.minecraft.block.Block;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.init.Blocks;
-import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3i;
 import net.minecraft.util.text.TextComponentString;
 
@@ -18,7 +17,6 @@ import java.util.ConcurrentModificationException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.RejectedExecutionException;
 
 public class Controller
 {
@@ -45,22 +43,29 @@ public class Controller
 	// State -> entry snapshot of blockStore used by the scanner, rebuilt whenever the store changes
 	private static volatile StateLookup lookup = StateLookup.EMPTY;
 
+	// What the scanner already knows about the world around the player
+	private static final SectionCache sectionCache = new SectionCache();
+
 	// Thread management
 	private static Future task;
     private static ExecutorService executor;
 
 	// Draw states
-	private static boolean drawOres = false; // Off by default
+	private static volatile boolean drawOres = false; // Off by default
 
     public static BlockStore getBlockStore() {
         return blockStore;
     }
 
+	public static SectionCache getSectionCache() {
+		return sectionCache;
+	}
+
 	/**
-	 * @return the last built lookup, may be slightly behind the store until the next scan is requested
+	 * @return true while XRay is on, without the world/player checks of {@link #drawOres()}. Safe from any thread.
 	 */
-	public static StateLookup getLookup() {
-		return lookup;
+	public static boolean isActive() {
+		return drawOres;
 	}
 
 	private static StateLookup refreshLookup()
@@ -85,6 +90,7 @@ public class Controller
 		if ( !drawOres ) // enable drawing
 		{
 			Render.clearOres(); // first, clear the buffer
+			sectionCache.invalidateAll();
 			executor = Executors.newSingleThreadExecutor();
 			drawOres = true; // then, enable drawing
 			requestBlockFinder( true ); // finally, force a refresh
@@ -158,25 +164,6 @@ public class Controller
 	}
 
 	/**
-	 * Rebuilds the outline geometry from the current blocks on the scan thread, e.g. after a single
-	 * block was added or removed. Does nothing while XRay is off.
-	 */
-	public static void requestGeometryRebuild()
-	{
-		ExecutorService current = executor;
-		if ( !drawOres || current == null )
-			return;
-
-		try {
-			current.submit( () -> {
-				BlockPos origin = XRay.mc.player != null ? XRay.mc.player.getPosition() : BlockPos.ORIGIN;
-				Render.buildGeometry( origin.getX(), origin.getY(), origin.getZ() );
-			} );
-		}
-		catch ( RejectedExecutionException ignored ) {} // shut down in the meantime
-	}
-
-	/**
 	 * To be called at least when the game shutsdown
 	 */
 	public static void shutdownExecutor()
@@ -186,5 +173,6 @@ public class Controller
 		try { executor.shutdownNow(); }
 		catch (Throwable ignore) {}
 		Render.releaseBuffers();
+		sectionCache.invalidateAll();
 	}
 }

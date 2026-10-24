@@ -36,6 +36,22 @@ public class Configuration
     @Config.RangeDouble(min = 0.5, max = 5.0)
     public static double outlineThickness = 1f;
 
+    @Config.Name("Outline shadow")
+    @Config.Comment("Draws a dark edge around the outlines so they stay readable on any background")
+    public static boolean outlineShadow = true;
+
+    @Config.Name("Merge touching outlines")
+    @Config.Comment("Touching full blocks of the same kind get one outline around them all instead of one per block")
+    public static boolean mergeOutlines = true;
+
+    @Config.Name("Show looked-at block name")
+    @Config.Comment("Highlights the found blocks under your crosshair and shows their name, count and distance")
+    public static boolean showTargetName = true;
+
+    @Config.Name("Show block legend")
+    @Config.Comment("Lists the blocks found around you, with their outline colour and how many there are")
+    public static boolean showLegend = true;
+
     @Config.Name("Performance logging")
     @Config.Comment({
             "Writes a summary of scan and render timings to the log every few seconds while XRay is active.",
