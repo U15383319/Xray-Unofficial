@@ -35,4 +35,11 @@ public class Configuration
     })
     @Config.RangeDouble(min = 0.5, max = 5.0)
     public static double outlineThickness = 1f;
+
+    @Config.Name("Performance logging")
+    @Config.Comment({
+            "Writes a summary of scan and render timings to the log every few seconds while XRay is active.",
+            "Only useful for debugging or comparing performance, leave it off otherwise."
+    })
+    public static boolean performanceLogging = false;
 }

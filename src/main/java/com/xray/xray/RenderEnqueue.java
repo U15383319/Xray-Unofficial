@@ -4,6 +4,8 @@ import com.xray.Configuration;
 import com.xray.XRay;
 import com.xray.reference.block.BlockData;
 import com.xray.reference.block.BlockInfo;
+import com.xray.store.StateLookup;
+import com.xray.utils.PerfStats;
 import com.xray.utils.WorldRegion;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.util.math.BlockPos;
@@ -16,29 +18,40 @@ import java.util.*;
 public class RenderEnqueue implements Runnable
 {
 	private final WorldRegion box;
+	private final StateLookup lookup;
 
-	public RenderEnqueue(WorldRegion region )
+	public RenderEnqueue(WorldRegion region, StateLookup lookup )
 	{
 		box = region;
+		this.lookup = lookup;
 	}
 
 	@Override
 	public void run() // Our thread code for finding ores near the player.
 	{
-		blockFinder();
+		boolean perf = PerfStats.enabled();
+		long start = perf ? System.nanoTime() : 0;
+		long allocStart = perf ? PerfStats.threadAllocatedBytes() : -1;
+
+		int hits = blockFinder();
+
+		if ( perf )
+			PerfStats.recordScan( System.nanoTime() - start, visited, hits, allocStart < 0 ? -1 : PerfStats.threadAllocatedBytes() - allocStart );
 	}
+
+	private long visited = 0; // blocks looked at by the last scan, for PerfStats
 
 	/**
 	 * Use Controller.requestBlockFinder() to trigger a scan.
+	 * @return the number of blocks found
 	 */
-	private void blockFinder() {
-        HashMap<String, BlockData> blocks = Controller.getBlockStore().getStore();
-
-		if ( blocks.isEmpty() ) {
-		    if( !Render.ores.isEmpty() )
-		        Render.ores.clear();
-            return; // no need to scan the region if there's nothing to find
+	private int blockFinder() {
+		if ( lookup.isEmpty() ) {
+		    Render.clearOres();
+            return 0; // no need to scan the region if there's nothing to find
         }
+
+		long visitedBlocks = 0;
 
 		final World world = XRay.mc.world;
 		final List<BlockInfo> renderQueue = new ArrayList<>();
@@ -47,7 +60,6 @@ public class RenderEnqueue implements Runnable
 
 		// Used for cleaning up the searching process
 		IBlockState currentState;
-		IBlockState defaultState;
 		BlockData blockData;
 
 		// Loop on chunks (x, z)
@@ -89,20 +101,11 @@ public class RenderEnqueue implements Runnable
 						for ( int j = lowBoundY; j <= highBoundY; j++ ) {
 							for ( int k = lowBoundZ; k <= highBoundZ; k++ ) {
 								currentState = ebs.get(i, j, k);
+								visitedBlocks++;
 
-								// Reject blacklisted blocks
-								if( Controller.blackList.contains(currentState.getBlock()) )
-									continue;
-
-								defaultState = currentState.getBlock().getDefaultState();
-
-								boolean defaultExists = blocks.containsKey(defaultState.toString());
-								boolean currentExists = blocks.containsKey(currentState.toString());
-								if( !defaultExists && !currentExists )
-									continue;
-
-								blockData = blocks.get(currentExists ? currentState.toString() : defaultState.toString());
-								if( blockData == null || !blockData.isDrawing() ) // fail safe
+								// Blacklisted and untracked states aren't in the lookup
+								blockData = lookup.get(currentState);
+								if( blockData == null || !blockData.isDrawing() )
 									continue;
 
 								// Calculate distance from player to block. Fade out futher away blocks
@@ -118,8 +121,11 @@ public class RenderEnqueue implements Runnable
 		}
 		final BlockPos playerPos = XRay.mc.player.getPosition();
 		renderQueue.sort((t, t1) -> Double.compare(t1.distanceSq(playerPos), t.distanceSq(playerPos)));
-		Render.ores.clear();
-		Render.ores.addAll( renderQueue ); // Add all our found blocks to the Render.ores list. To be use by Render when drawing.
+		Render.setOres( renderQueue ); // Hand all our found blocks to Render for drawing
+		Render.buildGeometry( playerPos.getX(), playerPos.getY(), playerPos.getZ() );
+
+		visited = visitedBlocks;
+		return renderQueue.size();
 	}
 
 	/**
@@ -131,31 +137,26 @@ public class RenderEnqueue implements Runnable
 	 */
 	public static void checkBlock( BlockPos pos, IBlockState state, boolean add )
 	{
-		if ( !Controller.drawOres() || Controller.getBlockStore().getStore().isEmpty() )
+		if ( !Controller.drawOres() )
 		    return; // just pass
 
-		String defaultState = state.getBlock().getDefaultState().toString();
-
-		// Let's see if the block to check is an ore we monitor
-		if ( Controller.getBlockStore().getStore().containsKey(defaultState) ) // it's a block we are monitoring
+		// Let's see if the block to check is one we monitor
+		BlockData data = Controller.getLookup().get(state);
+		if ( data != null )
 		{
 		    if( !add )
 		    {
-                Render.ores.remove( new BlockInfo(pos, null, 0.0) );
+                Render.removeOre( new BlockInfo(pos, null, 0.0) );
                 return;
             }
 
-		    BlockData data = null;
-            if( Controller.getBlockStore().getStore().containsKey(defaultState) )
-                data = Controller.getBlockStore().getStore().get(defaultState);
-
-            if( data == null )
+            if( !data.isDrawing() )
             	return;
 
 			double alpha = !Configuration.shouldFade ? 255 : Math.max(0, ((Controller.getRadius() - XRay.mc.player.getDistance(pos.getX(), pos.getY(), pos.getZ())) / Controller.getRadius() ) * 255);
 
             // the block was added to the world, let's add it to the drawing buffer
-            Render.ores.add( new BlockInfo(pos, data.getColor().getColor(), alpha) );
+            Render.addOre( new BlockInfo(pos, data.getColor().getColor(), alpha) );
 		}
 	}
 }
