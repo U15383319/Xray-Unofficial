@@ -20,7 +20,7 @@ public class JsonStore
 {
     private static final String FILE = "block_store.json";
     private static final String FILE_SPECIFIC = "block_store_1_12.json";
-    private static final String CONFIG_DIR = XRay.mc.mcDataDir + "/config/";
+    private static final String CONFIG_DIR = XRay.mc.gameDir + "/config/";
 
     private static final Gson gson = new GsonBuilder().setPrettyPrinting().create();
 

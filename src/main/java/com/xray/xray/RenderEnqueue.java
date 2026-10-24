@@ -61,7 +61,7 @@ public class RenderEnqueue implements Runnable
 			for ( int chunkZ = box.minChunkZ; chunkZ <= box.maxChunkZ; chunkZ++ )
 			{
 				// Time to getStore the chunk (16x256x16) and split it into 16 vertical extends (16x16x16)
-				Chunk chunk = world.getChunkFromChunkCoords( chunkX, chunkZ );
+				Chunk chunk = world.getChunk( chunkX, chunkZ );
 				if (!chunk.isLoaded()) {
 					continue; // We won't find anything interesting in unloaded chunks
 				}
