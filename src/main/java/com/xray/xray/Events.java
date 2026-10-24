@@ -1,6 +1,8 @@
 package com.xray.xray;
 
 import com.xray.XRay;
+import com.xray.utils.OptiFineCompat;
+import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.event.world.BlockEvent;
 import net.minecraftforge.event.world.ChunkEvent;
@@ -44,11 +46,32 @@ public class Events
 			float f = event.getPartialTicks();
 
 			// this is a world pos of the player
-			Render.drawOres(
-				(float)XRay.mc.player.prevPosX + ( (float)XRay.mc.player.posX - (float)XRay.mc.player.prevPosX ) * f,
-				(float)XRay.mc.player.prevPosY + ( (float)XRay.mc.player.posY - (float)XRay.mc.player.prevPosY ) * f,
-				(float)XRay.mc.player.prevPosZ + ( (float)XRay.mc.player.posZ - (float)XRay.mc.player.prevPosZ ) * f
-			);
+			float x = (float)XRay.mc.player.prevPosX + ( (float)XRay.mc.player.posX - (float)XRay.mc.player.prevPosX ) * f;
+			float y = (float)XRay.mc.player.prevPosY + ( (float)XRay.mc.player.posY - (float)XRay.mc.player.prevPosY ) * f;
+			float z = (float)XRay.mc.player.prevPosZ + ( (float)XRay.mc.player.posZ - (float)XRay.mc.player.prevPosZ ) * f;
+
+			// OptiFine shaders would swallow lines drawn now, draw them once the composite is finished instead
+			if ( OptiFineCompat.isShaderPackActive() )
+			{
+				if ( !OptiFineCompat.isShadowPass() )
+					Render.deferOres( x, y, z );
+			}
+			else
+				Render.drawOres( x, y, z );
 		}
+	}
+
+	@SubscribeEvent
+	public void onOverlayRender( RenderGameOverlayEvent.Pre event ) // First thing drawn after the world, so the HUD stays on top
+	{
+		if ( event.getType() == RenderGameOverlayEvent.ElementType.ALL )
+			Render.drawDeferredOres();
+	}
+
+	@SubscribeEvent
+	public void onRenderTickEnd( TickEvent.RenderTickEvent event ) // Fallback for when the HUD isn't drawn (F1)
+	{
+		if ( event.phase == TickEvent.Phase.END )
+			Render.drawDeferredOres();
 	}
 }

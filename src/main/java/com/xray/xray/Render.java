@@ -7,7 +7,10 @@ import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import org.lwjgl.BufferUtils;
+import org.lwjgl.opengl.GL11;
 
+import java.nio.FloatBuffer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -20,6 +23,63 @@ public class Render
     private static final int GL_LINE = 6913;
     private static final int GL_FILL = 6914;
     private static final int GL_LINES = 1;
+
+    // World camera captured during RenderWorldLastEvent, replayed once OptiFine's shader composite is done
+    private static final FloatBuffer deferredProjection = BufferUtils.createFloatBuffer( 16 );
+    private static final FloatBuffer deferredModelView = BufferUtils.createFloatBuffer( 16 );
+    private static boolean hasDeferred = false;
+    private static float deferredX, deferredY, deferredZ;
+
+    /**
+     * With an OptiFine shader pack active, anything drawn in RenderWorldLastEvent lands in the shader's
+     * gbuffers and is wiped by the final composite. So we only remember the world camera here and do the
+     * actual drawing in {@link #drawDeferredOres()}, after OptiFine has switched back to the fixed pipeline.
+     */
+    public static void deferOres( float playerX, float playerY, float playerZ )
+    {
+        deferredProjection.clear();
+        deferredModelView.clear();
+        GlStateManager.getFloat( GL11.GL_PROJECTION_MATRIX, deferredProjection );
+        GlStateManager.getFloat( GL11.GL_MODELVIEW_MATRIX, deferredModelView );
+
+        deferredX = playerX;
+        deferredY = playerY;
+        deferredZ = playerZ;
+        hasDeferred = true;
+    }
+
+    public static void drawDeferredOres()
+    {
+        if( !hasDeferred )
+            return;
+
+        hasDeferred = false;
+
+        boolean fog = GL11.glIsEnabled( GL11.GL_FOG );
+        GlStateManager.disableFog(); // vanilla has fog off during RenderWorldLastEvent too
+
+        GlStateManager.matrixMode( GL11.GL_PROJECTION );
+        GlStateManager.pushMatrix();
+        GlStateManager.loadIdentity();
+        deferredProjection.rewind();
+        GlStateManager.multMatrix( deferredProjection );
+
+        GlStateManager.matrixMode( GL11.GL_MODELVIEW );
+        GlStateManager.pushMatrix();
+        GlStateManager.loadIdentity();
+        deferredModelView.rewind();
+        GlStateManager.multMatrix( deferredModelView );
+
+        drawOres( deferredX, deferredY, deferredZ );
+
+        GlStateManager.popMatrix();
+        GlStateManager.matrixMode( GL11.GL_PROJECTION );
+        GlStateManager.popMatrix();
+        GlStateManager.matrixMode( GL11.GL_MODELVIEW );
+
+        if( fog )
+            GlStateManager.enableFog();
+    }
 
 	public static void drawOres( float playerX, float playerY, float playerZ )
 	{
