@@ -140,6 +140,8 @@ final class ScanHits
         final AxisAlignedBB[] boxes;
         // Bounding box of the whole group in world coordinates, max is exclusive
         final int minX, minY, minZ, maxX, maxY, maxZ;
+        // Centre and half diagonal of that box, for a quick test against the line of sight
+        final double centerX, centerY, centerZ, radius;
         final double distanceSq; // from the player to the group's closest block
 
         Group( BlockData entry, int[] xs, int[] ys, int[] zs, AxisAlignedBB[] boxes, double distanceSq )
@@ -168,6 +170,11 @@ final class ScanHits
             maxX = x2;
             maxY = y2;
             maxZ = z2;
+
+            centerX = (x1 + x2) / 2.0;
+            centerY = (y1 + y2) / 2.0;
+            centerZ = (z1 + z2) / 2.0;
+            radius = Math.sqrt( (double) (x2 - x1) * (x2 - x1) + (double) (y2 - y1) * (y2 - y1) + (double) (z2 - z1) * (z2 - z1) ) / 2;
         }
 
         boolean contains( int x, int y, int z )

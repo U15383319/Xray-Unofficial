@@ -33,10 +33,22 @@ public final class CubeOutline
      */
     public static void edges( int x, int y, int z, Cells cells, EdgeSink sink )
     {
+        // The 6 face neighbours are shared by 4 edges each, look them up once. Bit (axis * 2 + side), side 1 is +.
+        int faces = 0;
+        for( int axis = 0; axis < 3; axis++ )
+        {
+            int[] u = UNIT[axis];
+            if( cells.filled( x - u[0], y - u[1], z - u[2] ) )
+                faces |= 1 << (axis * 2);
+            if( cells.filled( x + u[0], y + u[1], z + u[2] ) )
+                faces |= 2 << (axis * 2);
+        }
+
         // For an edge along `axis`, b and c are the two other axes
         for( int axis = 0; axis < 3; axis++ )
         {
-            int[] a = UNIT[axis], b = UNIT[(axis + 1) % 3], c = UNIT[(axis + 2) % 3];
+            int bAxis = (axis + 1) % 3, cAxis = (axis + 2) % 3;
+            int[] a = UNIT[axis], b = UNIT[bAxis], c = UNIT[cAxis];
             for( int ob = 0; ob <= 1; ob++ )
             {
                 for( int oc = 0; oc <= 1; oc++ )
@@ -44,15 +56,18 @@ public final class CubeOutline
                     // Which side of our cube the edge is on, along b and c
                     int sb = ob == 1 ? 1 : -1, sc = oc == 1 ? 1 : -1;
 
-                    boolean o1 = cells.filled( x + sb * b[0], y + sb * b[1], z + sb * b[2] );
-                    boolean o2 = cells.filled( x + sc * c[0], y + sc * c[1], z + sc * c[2] );
-                    boolean o3 = cells.filled( x + sb * b[0] + sc * c[0], y + sb * b[1] + sc * c[1], z + sb * b[2] + sc * c[2] );
-
-                    if( !isOuterEdge( o1, o2, o3 ) )
-                        continue;
+                    boolean o1 = (faces & (1 << (bAxis * 2 + ob))) != 0;
+                    boolean o2 = (faces & (1 << (cAxis * 2 + oc))) != 0;
 
                     // Neighbours that come first (lower on b, then on c) own the edge instead
-                    if( (o1 && sb < 0) || (o2 && sc < 0) || (o3 && sb < 0) )
+                    if( (o1 && sb < 0) || (o2 && sc < 0) )
+                        continue;
+
+                    // Alone on the edge, the diagonal cell only matters if it comes first and so owns the edge
+                    boolean o3 = (o1 || o2 || sb < 0)
+                            && cells.filled( x + sb * b[0] + sc * c[0], y + sb * b[1] + sc * c[1], z + sb * b[2] + sc * c[2] );
+
+                    if( !isOuterEdge( o1, o2, o3 ) || (o3 && sb < 0) )
                         continue;
 
                     int sx = x + ob * b[0] + oc * c[0], sy = y + ob * b[1] + oc * c[1], sz = z + ob * b[2] + oc * c[2];

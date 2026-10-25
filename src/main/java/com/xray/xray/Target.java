@@ -43,6 +43,7 @@ public final class Target
     }
 
     private static final double MAX_ANGLE = Math.toRadians( 2.5 );
+    private static final double TAN_MAX_ANGLE = Math.tan( MAX_ANGLE );
     // Off the crosshair, the current target is kept until another one is clearly closer to it
     private static final double SWITCH_MARGIN = Math.toRadians( 0.5 );
     // Pointing straight at a block, below this angle off the line of sight
@@ -54,6 +55,11 @@ public final class Target
 
     private static ScanHits.Group current;
     private static Info info;
+
+    // What the current target was picked from, nothing needs picking again while it's unchanged
+    private static List<ScanHits.Group> pickedGroups;
+    private static Vec3d pickedEye, pickedLook;
+    private static double pickedMaxDistance;
 
     private static final LineMesh highlight = new LineMesh();
     private static ScanHits.Group highlighted;
@@ -79,18 +85,26 @@ public final class Target
         if( !Configuration.showTargetName || groups.isEmpty() ) {
             current = null;
             info = null;
+            pickedGroups = null;
             return;
         }
+
+        Vec3d eye = viewer.getPositionEyes( partialTicks );
+        Vec3d look = viewer.getLook( partialTicks );
+        double maxDistance = Configuration.shouldFade ? Controller.getRadius() * (1 - MIN_VISIBLE_ALPHA) : Double.MAX_VALUE;
+        if( groups == pickedGroups && eye.equals( pickedEye ) && look.equals( pickedLook ) && maxDistance == pickedMaxDistance )
+            return; // standing still and looking at the same spot
+
+        pickedGroups = groups;
+        pickedEye = eye;
+        pickedLook = look;
+        pickedMaxDistance = maxDistance;
 
         boolean perf = PerfStats.enabled();
         long start = perf ? System.nanoTime() : 0;
 
-        Vec3d eye = viewer.getPositionEyes( partialTicks );
-        Vec3d look = viewer.getLook( partialTicks );
-
         // Same distance as the outline fade: from the feet to the block's corner
         Vec3d feet = eye.subtract( 0, viewer.getEyeHeight(), 0 );
-        double maxDistance = Configuration.shouldFade ? Controller.getRadius() * (1 - MIN_VISIBLE_ALPHA) : Double.MAX_VALUE;
         double maxDistanceSq = maxDistance * maxDistance;
 
         ScanHits.Group best = null, previous = null;
@@ -140,35 +154,19 @@ public final class Target
     }
 
     /**
-     * Cheap test against the group's bounding box, grown by how far off the line of sight we accept at
+     * Cheap test against a sphere around the group, grown by how far off the line of sight we accept at
      * that distance, so only groups that can possibly be targeted have their blocks checked
      */
     private static boolean nearLineOfSight( ScanHits.Group group, Vec3d eye, Vec3d look )
     {
-        double cx = (group.minX + group.maxX) / 2.0 - eye.x, cy = (group.minY + group.maxY) / 2.0 - eye.y, cz = (group.minZ + group.maxZ) / 2.0 - eye.z;
-        double halfDiagonal = Math.sqrt( Math.pow( group.maxX - group.minX, 2 ) + Math.pow( group.maxY - group.minY, 2 ) + Math.pow( group.maxZ - group.minZ, 2 ) ) / 2;
-        double pad = 0.5 + (Math.sqrt( cx * cx + cy * cy + cz * cz ) + halfDiagonal) * Math.tan( MAX_ANGLE );
+        double vx = group.centerX - eye.x, vy = group.centerY - eye.y, vz = group.centerZ - eye.z;
+        double along = vx * look.x + vy * look.y + vz * look.z;
+        if( along < -group.radius )
+            return false; // entirely behind us
 
-        // Slab test of the ray against the grown box
-        double near = 0, far = Double.MAX_VALUE;
-        double[] origin = { eye.x, eye.y, eye.z }, direction = { look.x, look.y, look.z };
-        double[] min = { group.minX - pad, group.minY - pad, group.minZ - pad }, max = { group.maxX + pad, group.maxY + pad, group.maxZ + pad };
-        for( int axis = 0; axis < 3; axis++ )
-        {
-            if( Math.abs( direction[axis] ) < 1e-9 ) {
-                if( origin[axis] < min[axis] || origin[axis] > max[axis] )
-                    return false;
-                continue;
-            }
-
-            double t1 = (min[axis] - origin[axis]) / direction[axis], t2 = (max[axis] - origin[axis]) / direction[axis];
-            near = Math.max( near, Math.min( t1, t2 ) );
-            far = Math.min( far, Math.max( t1, t2 ) );
-            if( near > far )
-                return false;
-        }
-
-        return true;
+        double distanceSq = vx * vx + vy * vy + vz * vz;
+        double reach = group.radius + 0.5 + (Math.sqrt( distanceSq ) + group.radius) * TAN_MAX_ANGLE;
+        return distanceSq - along * along <= reach * reach;
     }
 
     /**
@@ -187,17 +185,23 @@ public final class Target
                 continue;
 
             double vx = group.xs[i] + 0.5 - eye.x, vy = group.ys[i] + 0.5 - eye.y, vz = group.zs[i] + 0.5 - eye.z;
-            double distance = Math.sqrt( vx * vx + vy * vy + vz * vz );
+            double distanceSq = vx * vx + vy * vy + vz * vz;
+            double distance = Math.sqrt( distanceSq );
 
             double angle = 0;
             if( distance > 0.5 )
             {
-                double cos = (vx * look.x + vy * look.y + vz * look.z) / distance;
-                if( cos <= 0 )
+                double along = vx * look.x + vy * look.y + vz * look.z;
+                if( along <= 0 )
                     continue; // behind us
 
+                // Clearly too far off the line of sight, without the trigonometry below
+                double reach = distance * TAN_MAX_ANGLE + 0.5;
+                if( distanceSq - along * along > reach * reach )
+                    continue;
+
                 // Angle to the centre, minus how wide the block looks from here
-                angle = Math.max( 0, Math.acos( Math.min( 1, cos ) ) - Math.atan( 0.5 / distance ) );
+                angle = Math.max( 0, Math.acos( Math.min( 1, along / distance ) ) - Math.atan( 0.5 / distance ) );
             }
 
             if( angle <= MAX_ANGLE && isBetter( angle, distance, bestAngle, bestDistance ) ) {

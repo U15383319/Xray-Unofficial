@@ -83,7 +83,7 @@ public class RenderEnqueue implements Runnable
 		legend.sort( (a, b) -> a.count != b.count ? Integer.compare(b.count, a.count) : Integer.compare(a.entry.getOrder(), b.entry.getOrder()) );
 		Render.setLegend( legend );
 
-		Render.setGroups( hits.groups( px, py, pz ) );
+		Render.setGroups( Configuration.showTargetName ? hits.groups( px, py, pz ) : Collections.emptyList() );
 
 		final BlockPos origin = player.getPosition();
 		Render.buildGeometry( hits, origin.getX(), origin.getY(), origin.getZ() );
