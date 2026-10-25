@@ -4,15 +4,19 @@ import com.mojang.blaze3d.matrix.MatrixStack;
 import pro.mikey.xray.ClientController;
 import pro.mikey.xray.gui.GuiSelectionScreen;
 import pro.mikey.xray.gui.utils.GuiBase;
+import pro.mikey.xray.utils.BlockColorSampler;
 import pro.mikey.xray.utils.BlockData;
 import pro.mikey.xray.xray.Controller;
+import net.minecraft.block.Block;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.gui.widget.button.Button;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.resources.I18n;
+import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.text.StringTextComponent;
 import net.minecraft.util.text.TranslationTextComponent;
 import net.minecraftforge.fml.client.gui.widget.Slider;
+import net.minecraftforge.registries.ForgeRegistries;
 import org.apache.commons.lang3.tuple.Pair;
 
 import java.util.ArrayList;
@@ -40,6 +44,18 @@ public class GuiEdit extends GuiBase {
 
             this.closeScreen();
             getMinecraft().displayGuiScreen(new GuiSelectionScreen());
+        }));
+
+        addButton(new Button((getWidth() / 2) + 78, getHeight() / 2 - 38, 120, 20, new TranslationTextComponent("xray.single.auto_color"), b -> {
+            Block target = ForgeRegistries.BLOCKS.getValue(new ResourceLocation(this.block.getBlockName()));
+            if (target == null)
+                return;
+
+            // Same pick as when adding a block, ignoring this entry's own current colour
+            int color = BlockColorSampler.pickFor(target.getDefaultState(), this.block);
+            setSlider(redSlider, color >> 16 & 0xff);
+            setSlider(greenSlider, color >> 8 & 0xff);
+            setSlider(blueSlider, color & 0xff);
         }));
 
         addButton(new Button((getWidth() / 2) + 78, getHeight() / 2 + 58, 120, 20, new TranslationTextComponent("xray.single.cancel"), b -> {
@@ -72,6 +88,11 @@ public class GuiEdit extends GuiBase {
         oreName = new TextFieldWidget(getMinecraft().fontRenderer, getWidth() / 2 - 138, getHeight() / 2 - 63, 202, 20, new StringTextComponent(""));
         oreName.setText(this.block.getEntryName());
         this.children.add(oreName);
+    }
+
+    private static void setSlider(Slider slider, int value) {
+        slider.setValue(value);
+        slider.updateSlider();
     }
 
     @Override

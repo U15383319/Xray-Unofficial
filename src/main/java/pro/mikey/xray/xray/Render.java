@@ -1,30 +1,44 @@
 package pro.mikey.xray.xray;
 
 import com.mojang.blaze3d.matrix.MatrixStack;
+import pro.mikey.xray.utils.BlockData;
 import pro.mikey.xray.utils.PerfStats;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.IVertexBuilder;
 import pro.mikey.xray.Configuration;
-import pro.mikey.xray.utils.RenderBlockProps;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
-import net.minecraft.client.renderer.vertex.VertexBuffer;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.vector.Matrix4f;
 import net.minecraft.util.math.vector.Vector3d;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 
-import java.util.ArrayList;
-import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicReference;
 
 public class Render
 {
-    // Written by the scan thread, read when building geometry. Guarded by itself.
-    private static final List<RenderBlockProps> blocks = new ArrayList<>();
+    /**
+     * How many blocks of an entry the last scan found, for the HUD legend
+     */
+    public static final class LegendEntry
+    {
+        public final BlockData entry;
+        public final int count;
+
+        public LegendEntry( BlockData entry, int count )
+        {
+            this.entry = entry;
+            this.count = count;
+        }
+    }
+
+    private static volatile List<LegendEntry> legend = Collections.emptyList();
+    // Touching blocks found by the last scan, closest first, to find the one being looked at
+    private static volatile List<ScanHits.Group> groups = Collections.emptyList();
 
     /**
      * Outline vertices built off the render thread, waiting to be uploaded. A buffer of null means
@@ -51,8 +65,7 @@ public class Render
     private static final ConcurrentLinkedQueue<BufferBuilder> spareBuffers = new ConcurrentLinkedQueue<>();
 
     // Render thread only: every outline in one VBO, relative to the origin
-    private static VertexBuffer vertexBuffer;
-    private static boolean empty = true;
+    private static final LineMesh outlines = new LineMesh();
     private static int originX, originY, originZ;
 
     private static final int GL_FRONT_AND_BACK = 1032;
@@ -61,29 +74,40 @@ public class Render
     private static final int GL_LINES = 1;
 
     /**
-     * Replaces everything we draw with the result of a scan. Call {@link #buildGeometry} afterwards.
+     * @param entries sorted the way they should be listed
      */
-    static void setBlocks( Collection<RenderBlockProps> found )
+    static void setLegend( List<LegendEntry> entries )
     {
-        synchronized( blocks ) {
-            blocks.clear();
-            blocks.addAll( found );
-        }
+        legend = Collections.unmodifiableList( entries );
+    }
+
+    public static List<LegendEntry> getLegend()
+    {
+        return legend;
+    }
+
+    static void setGroups( List<ScanHits.Group> found )
+    {
+        groups = Collections.unmodifiableList( found );
+    }
+
+    static List<ScanHits.Group> getGroups()
+    {
+        return groups;
     }
 
     static void clear()
     {
-        synchronized( blocks ) {
-            blocks.clear();
-        }
+        legend = Collections.emptyList();
+        groups = Collections.emptyList();
         recycle( pendingGeometry.getAndSet( NO_GEOMETRY ) );
     }
 
     /**
-     * Turns the current blocks into outline vertices. Runs on the scan thread so the render thread only
+     * Turns the found blocks into outline vertices. Runs on the scan thread so the render thread only
      * has to upload the result; vertices are relative to an origin near the player to keep float precision.
      */
-    static void buildGeometry( BlockPos origin )
+    static void buildGeometry( ScanHits hits, BlockPos origin )
     {
         long start = System.nanoTime();
 
@@ -93,15 +117,9 @@ public class Render
 
         buffer.discard();
         buffer.begin( GL_LINES, DefaultVertexFormats.POSITION_COLOR );
-        int count;
-        synchronized( blocks ) {
-            count = blocks.size();
-            for( RenderBlockProps block : blocks )
-                renderBlock( buffer, block, origin, 1 );
-        }
+        int vertexCount = hits.writeOutlines( buffer, origin.getX(), origin.getY(), origin.getZ(), Configuration.general.mergeOutlines.get() );
         buffer.finishDrawing();
 
-        int vertexCount = count * 24;
         recycle( pendingGeometry.getAndSet( new Geometry( buffer, origin.getX(), origin.getY(), origin.getZ(), vertexCount ) ) );
 
         if( PerfStats.enabled() )
@@ -126,26 +144,23 @@ public class Render
         if( geometry != null )
             upload( geometry );
 
-        if( empty )
+        if( outlines.isEmpty() )
             return;
 
         Vector3d view = Minecraft.getInstance().gameRenderer.getActiveRenderInfo().getProjectedView();
+
+        Profile.BLOCKS.apply(); // Sets GL state for block drawing
 
         // The vertices are relative to the origin, so this offset stays small and precise far from 0,0
         MatrixStack stack = event.getMatrixStack();
         stack.push();
         stack.translate(originX - view.x, originY - view.y, originZ - view.z);
+        drawLines( outlines, stack.getLast().getMatrix(), (float) Configuration.general.outlineThickness.get().doubleValue() ); // one draw call for every outline
+        stack.pop();
 
-        Profile.BLOCKS.apply(); // Sets GL state for block drawing
-
-        vertexBuffer.bindBuffer();
-        DefaultVertexFormats.POSITION_COLOR.setupBufferState( 0L );
-        vertexBuffer.draw( stack.getLast().getMatrix(), GL_LINES ); // one draw call for every outline
-        VertexBuffer.unbindBuffer();
-        DefaultVertexFormats.POSITION_COLOR.clearBufferState();
+        Target.drawHighlight( stack, view );
 
         Profile.BLOCKS.clean();
-        stack.pop();
 	}
 
     /**
@@ -155,17 +170,15 @@ public class Render
     {
         long start = System.nanoTime();
 
-        empty = geometry.vertexCount == 0;
-        if( geometry.buffer == null )
+        if( geometry.buffer == null ) {
+            outlines.clear();
             return;
-
-        if( vertexBuffer == null )
-            vertexBuffer = new VertexBuffer( DefaultVertexFormats.POSITION_COLOR );
+        }
 
         originX = geometry.originX;
         originY = geometry.originY;
         originZ = geometry.originZ;
-        vertexBuffer.upload( geometry.buffer );
+        outlines.upload( geometry.buffer, geometry.vertexCount );
 
         recycle( geometry );
 
@@ -173,46 +186,22 @@ public class Render
             PerfStats.recordUpload( System.nanoTime() - start );
     }
 
-	private static void renderBlock(IVertexBuilder buffer, RenderBlockProps props, BlockPos origin, float opacity) {
-        final float red = (props.getColor() >> 16 & 0xff) / 255f;
-        final float green = (props.getColor() >> 8 & 0xff) / 255f;
-        final float blue = (props.getColor() & 0xff) / 255f;
-        final int x = props.getPos().getX() - origin.getX(), y = props.getPos().getY() - origin.getY(), z = props.getPos().getZ() - origin.getZ();
+    /**
+     * Draws lines at the given width, on top of a wider pass that darkens what's behind them to keep them
+     * readable on any background
+     */
+    static void drawLines( LineMesh mesh, Matrix4f matrix, float width )
+    {
+        if( Configuration.general.outlineShadow.get() )
+        {
+            RenderSystem.blendFunc( GlStateManager.SourceFactor.ZERO, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA );
+            RenderSystem.lineWidth( width + 2 );
+            mesh.draw( matrix );
+            RenderSystem.blendFunc( GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA );
+        }
 
-        buffer.pos(x + 0, y + 1, z + 0).color(red, green, blue, opacity).endVertex();
-        buffer.pos(x + 1, y + 1, z + 0).color(red, green, blue, opacity).endVertex();
-        buffer.pos(x + 1, y + 1, z + 0).color(red, green, blue, opacity).endVertex();
-        buffer.pos(x + 1, y + 1, z + 1).color(red, green, blue, opacity).endVertex();
-        buffer.pos(x + 1, y + 1, z + 1).color(red, green, blue, opacity).endVertex();
-        buffer.pos(x + 0, y + 1, z + 1).color(red, green, blue, opacity).endVertex();
-        buffer.pos(x + 0, y + 1, z + 1).color(red, green, blue, opacity).endVertex();
-        buffer.pos(x + 0, y + 1, z + 0).color(red, green, blue, opacity).endVertex();
-
-        // BOTTOM
-        buffer.pos(x + 1, y + 0, z + 0).color(red, green, blue, opacity).endVertex();
-        buffer.pos(x + 1, y + 0, z + 1).color(red, green, blue, opacity).endVertex();
-        buffer.pos(x + 1, y + 0, z + 1).color(red, green, blue, opacity).endVertex();
-        buffer.pos(x + 0, y + 0, z + 1).color(red, green, blue, opacity).endVertex();
-        buffer.pos(x + 0, y + 0, z + 1).color(red, green, blue, opacity).endVertex();
-        buffer.pos(x + 0, y + 0, z + 0).color(red, green, blue, opacity).endVertex();
-        buffer.pos(x + 0, y + 0, z + 0).color(red, green, blue, opacity).endVertex();
-        buffer.pos(x + 1, y + 0, z + 0).color(red, green, blue, opacity).endVertex();
-
-        // Edge 1
-        buffer.pos(x + 1, y + 0, z + 1).color(red, green, blue, opacity).endVertex();
-        buffer.pos(x + 1, y + 1, z + 1).color(red, green, blue, opacity).endVertex();
-
-        // Edge 2
-        buffer.pos(x + 1, y + 0, z + 0).color(red, green, blue, opacity).endVertex();
-        buffer.pos(x + 1, y + 1, z + 0).color(red, green, blue, opacity).endVertex();
-
-        // Edge 3
-        buffer.pos(x + 0, y + 0, z + 1).color(red, green, blue, opacity).endVertex();
-        buffer.pos(x + 0, y + 1, z + 1).color(red, green, blue, opacity).endVertex();
-
-        // Edge 4
-        buffer.pos(x + 0, y + 0, z + 0).color(red, green, blue, opacity).endVertex();
-        buffer.pos(x + 0, y + 1, z + 0).color(red, green, blue, opacity).endVertex();
+        RenderSystem.lineWidth( width );
+        mesh.draw( matrix );
     }
 
     /**

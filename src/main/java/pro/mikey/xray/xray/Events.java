@@ -44,7 +44,8 @@ public class Events
 	{
 		if ( Controller.isXRayActive() && Minecraft.getInstance().player != null )
 		{
-			// this is a world pos of the player
+			Minecraft mc = Minecraft.getInstance();
+			Target.update( mc.getRenderViewEntity() != null ? mc.getRenderViewEntity() : mc.player, event.getPartialTicks() );
 			Render.renderBlocks(event);
 		}
 	}

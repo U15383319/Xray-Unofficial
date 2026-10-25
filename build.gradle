@@ -64,6 +64,14 @@ minecraft {
 dependencies {
     minecraft "net.minecraftforge:forge:${game_version}-${forge_version}"
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+
+    // Unit tests for the parts that don't need the game, e.g. the colour picking
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.9.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.9.3'
+}
+
+test {
+    useJUnitPlatform()
 }
 
 mixin {

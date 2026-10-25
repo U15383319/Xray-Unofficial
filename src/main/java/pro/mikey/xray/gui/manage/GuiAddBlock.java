@@ -6,6 +6,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import pro.mikey.xray.ClientController;
 import pro.mikey.xray.gui.GuiSelectionScreen;
 import pro.mikey.xray.gui.utils.GuiBase;
+import pro.mikey.xray.utils.BlockColorSampler;
 import pro.mikey.xray.utils.BlockData;
 import pro.mikey.xray.xray.Controller;
 import net.minecraft.block.Block;
@@ -38,6 +39,7 @@ public class GuiAddBlock extends GuiBase {
 
     private boolean oreNameCleared = false;
     private Supplier<GuiBase> previousScreenCallback;
+    private Integer autoColor;
 
     public GuiAddBlock(Block selectedBlock, Supplier<GuiBase> previousScreenCallback) {
         super(false);
@@ -75,9 +77,13 @@ public class GuiAddBlock extends GuiBase {
             Minecraft.getInstance().displayGuiScreen(this.previousScreenCallback.get());
         }));
 
-        addButton(redSlider = new Slider(getWidth() / 2 - 100, getHeight() / 2 + 7, 202, 20, new TranslationTextComponent("xray.color.red"), StringTextComponent.EMPTY, 0, 255, 0, false, true, (e) -> {}, (e) -> {}));
-        addButton(greenSlider = new Slider(getWidth() / 2 - 100, getHeight() / 2 + 30, 202, 20, new TranslationTextComponent("xray.color.green"), StringTextComponent.EMPTY, 0, 255, 165, false, true, (e) -> {}, (e) -> {}));
-        addButton(blueSlider = new Slider(getWidth() / 2 - 100, getHeight() / 2 + 53,202, 20,  new TranslationTextComponent("xray.color.blue"), StringTextComponent.EMPTY, 0, 255, 255, false, true, (e) -> {}, (e) -> {}));
+        // Start from a colour picked from the block's own textures, distinct from the ones already in use
+        if (autoColor == null)
+            autoColor = BlockColorSampler.pickFor(selectBlock.getDefaultState(), null);
+
+        addButton(redSlider = new Slider(getWidth() / 2 - 100, getHeight() / 2 + 7, 202, 20, new TranslationTextComponent("xray.color.red"), StringTextComponent.EMPTY, 0, 255, (autoColor >> 16 & 0xff), false, true, (e) -> {}, (e) -> {}));
+        addButton(greenSlider = new Slider(getWidth() / 2 - 100, getHeight() / 2 + 30, 202, 20, new TranslationTextComponent("xray.color.green"), StringTextComponent.EMPTY, 0, 255, (autoColor >> 8 & 0xff), false, true, (e) -> {}, (e) -> {}));
+        addButton(blueSlider = new Slider(getWidth() / 2 - 100, getHeight() / 2 + 53,202, 20,  new TranslationTextComponent("xray.color.blue"), StringTextComponent.EMPTY, 0, 255, (autoColor & 0xff), false, true, (e) -> {}, (e) -> {}));
 
         oreName = new TextFieldWidget(getMinecraft().fontRenderer, getWidth() / 2 - 100, getHeight() / 2 - 70, 202, 20, StringTextComponent.EMPTY);
         oreName.setText(this.selectBlock.getTranslatedName().getString());

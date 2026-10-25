@@ -4,6 +4,10 @@ import net.minecraft.block.BlockState;
 import net.minecraft.fluid.Fluid;
 import net.minecraft.fluid.Fluids;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.shapes.VoxelShape;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.ChunkSection;
 import pro.mikey.xray.utils.BlockData;
@@ -29,28 +33,36 @@ public class SectionCache
     /**
      * Stands in for lava, which is always cached and only collected while lava is shown
      */
-    public static final BlockData LAVA = new BlockData( "Lava", "minecraft:lava", 0xff0000, ItemStack.EMPTY, true, -1 );
+    public static final BlockData LAVA = new BlockData( "Lava", "minecraft:lava", 0xff0000, new ItemStack( Items.LAVA_BUCKET ), true, -1 );
 
     /**
-     * Tracked blocks of one section: local indexes ((y << 8) | (z << 4) | x) and their entries
+     * The shape of every full cube, compared by identity
+     */
+    public static final AxisAlignedBB FULL_CUBE = new AxisAlignedBB( 0, 0, 0, 1, 1, 1 );
+
+    /**
+     * Tracked blocks of one section: local indexes ((y << 8) | (z << 4) | x), their entries and outline
+     * bounding boxes (relative to the block, {@link #FULL_CUBE} itself for full cubes)
      */
     private static final class Section
     {
-        static final Section EMPTY = new Section( new int[0], new BlockData[0] );
+        static final Section EMPTY = new Section( new int[0], new BlockData[0], new AxisAlignedBB[0] );
 
         final int[] indexes;
         final BlockData[] entries;
+        final AxisAlignedBB[] boxes;
 
-        Section( int[] indexes, BlockData[] entries )
+        Section( int[] indexes, BlockData[] entries, AxisAlignedBB[] boxes )
         {
             this.indexes = indexes;
             this.entries = entries;
+            this.boxes = boxes;
         }
     }
 
     public interface HitConsumer
     {
-        void accept( int x, int y, int z, BlockData entry );
+        void accept( int x, int y, int z, BlockData entry, AxisAlignedBB box );
     }
 
     // Scan thread only
@@ -154,7 +166,7 @@ public class SectionCache
                         continue;
                     }
 
-                    sections.put( k, scanSection( section, lookup ) );
+                    sections.put( k, scanSection( world, cx, sy, cz, section, lookup ) );
                     visited += 4096;
                 }
             }
@@ -163,11 +175,13 @@ public class SectionCache
         return visited;
     }
 
-    private static Section scanSection( ChunkSection section, BlockLookup lookup )
+    private static Section scanSection( World world, int cx, int sy, int cz, ChunkSection section, BlockLookup lookup )
     {
         int[] indexes = null;
         BlockData[] entries = null;
+        AxisAlignedBB[] boxes = null;
         int count = 0;
+        BlockPos.Mutable pos = new BlockPos.Mutable();
 
         for( int y = 0; y < 16; y++ )
             for( int z = 0; z < 16; z++ )
@@ -185,21 +199,45 @@ public class SectionCache
                     if( indexes == null ) {
                         indexes = new int[16];
                         entries = new BlockData[16];
+                        boxes = new AxisAlignedBB[16];
                     }
                     else if( count == indexes.length ) {
                         indexes = Arrays.copyOf( indexes, count * 2 );
                         entries = Arrays.copyOf( entries, count * 2 );
+                        boxes = Arrays.copyOf( boxes, count * 2 );
                     }
 
                     indexes[count] = (y << 8) | (z << 4) | x;
                     entries[count] = entry;
+                    boxes[count] = entry == LAVA ? FULL_CUBE : shapeOf( state, world, pos.setPos( (cx << 4) | x, (sy << 4) | y, (cz << 4) | z ) );
                     count++;
                 }
 
         if( count == 0 )
             return Section.EMPTY;
 
-        return new Section( Arrays.copyOf( indexes, count ), Arrays.copyOf( entries, count ) );
+        return new Section( Arrays.copyOf( indexes, count ), Arrays.copyOf( entries, count ), Arrays.copyOf( boxes, count ) );
+    }
+
+    /**
+     * The bounding box of the block's outline shape, so slabs, chests, torches... get an outline that fits
+     */
+    private static AxisAlignedBB shapeOf( BlockState state, World world, BlockPos pos )
+    {
+        try {
+            VoxelShape shape = state.getShape( world, pos );
+            if( shape.isEmpty() )
+                return FULL_CUBE;
+
+            AxisAlignedBB box = shape.getBoundingBox();
+            if( box.minX == 0 && box.minY == 0 && box.minZ == 0 && box.maxX == 1 && box.maxY == 1 && box.maxZ == 1 )
+                return FULL_CUBE;
+
+            return box;
+        }
+        catch( Exception e ) {
+            return FULL_CUBE; // some modded blocks don't like being asked from another thread
+        }
     }
 
     /**
@@ -235,7 +273,7 @@ public class SectionCache
                         if( x < box.minX || x > box.maxX || y < box.minY || y > box.maxY || z < box.minZ || z > box.maxZ )
                             continue;
 
-                        consumer.accept( x, y, z, entry );
+                        consumer.accept( x, y, z, entry, section.boxes[i] );
                         hits++;
                     }
                 }
