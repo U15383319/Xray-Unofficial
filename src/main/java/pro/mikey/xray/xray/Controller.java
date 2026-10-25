@@ -6,11 +6,14 @@ import pro.mikey.xray.utils.Region;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.Util;
 import net.minecraft.util.math.vector.Vector3i;
 import net.minecraft.util.text.TranslationTextComponent;
 
 import java.util.ArrayList;
+import java.util.ConcurrentModificationException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 public class Controller
 {
@@ -35,7 +38,18 @@ public class Controller
      */
 	private static BlockStore blockStore = new BlockStore();
 
-	// Thread management
+	// Block -> entry snapshot of blockStore used by the scanner, rebuilt whenever the store changes
+	private static volatile BlockLookup lookup = BlockLookup.EMPTY;
+
+	// Thread management: one scan at a time, on our own thread rather than the shared server executor
+	private static final ExecutorService executor = Executors.newSingleThreadExecutor( runnable -> {
+		Thread thread = new Thread( runnable, "XRay scanner" );
+		thread.setDaemon( true );
+		return thread;
+	} );
+	private static Future<?> task;
+	// A forced scan asked for while another one was running, or after a chunk loaded
+	private static volatile boolean rescanRequested = false;
 
 	// Draw states
 	private static boolean xrayActive = false; // Off by default
@@ -51,7 +65,7 @@ public class Controller
 	{
 		if ( !xrayActive) // enable drawing
 		{
-			Render.syncRenderList.clear(); // first, clear the buffer
+			Render.clear(); // first, clear the buffer
 			xrayActive = true; // then, enable drawing
 			requestBlockFinder( true ); // finally, force a refresh
 
@@ -64,6 +78,7 @@ public class Controller
 				Minecraft.getInstance().player.sendStatusMessage(new TranslationTextComponent("xray.toggle.deactivated"), false);
 
 			xrayActive = false;
+			Render.clear();
 		}
 	}
 
@@ -126,11 +141,69 @@ public class Controller
 	 */
 	public static synchronized void requestBlockFinder( boolean force )
 	{
-		if ( isXRayActive() && (force || playerHasMoved()) ) // world/player check done by xrayActive()
-		{
-			updatePlayerPosition(); // since we're about to run, update the last known position
-			Region region = new Region( lastPlayerPos, getRadius() ); // the region to scan for syncRenderList
-			Util.getServerExecutor().execute(new RenderEnqueue(region));
+		if ( !isXRayActive() ) // world/player check done by xrayActive()
+			return;
+
+		force |= rescanRequested;
+		if ( !force && !playerHasMoved() )
+			return;
+
+		if ( task != null && !task.isDone() ) {
+			// Only one scan at a time; a forced one is remembered and runs once this one is done
+			if ( force )
+				rescanRequested = true;
+			return;
 		}
+
+		rescanRequested = false;
+		updatePlayerPosition(); // since we're about to run, update the last known position
+		Region region = new Region( lastPlayerPos, getRadius() ); // the region to scan for syncRenderList
+		task = executor.submit( new RenderEnqueue(region, refreshLookup()) );
+	}
+
+	/**
+	 * Asks for a full rescan on the next tick, e.g. when a chunk loads. Safe from any thread, many
+	 * requests before the next tick only cause a single scan.
+	 */
+	public static void requestRescan()
+	{
+		rescanRequested = true;
+	}
+
+	/**
+	 * @return the last built lookup, may be slightly behind the store until the next scan is requested
+	 */
+	public static BlockLookup getLookup() {
+		return lookup;
+	}
+
+	private static BlockLookup refreshLookup()
+	{
+		BlockLookup current = lookup;
+		if ( current.matches(blockStore.getStore()) )
+			return current;
+
+		try {
+			lookup = BlockLookup.build( blockStore.getStore(), blackList );
+		}
+		catch ( ConcurrentModificationException ignored ) {
+			// The GUI changed the store under us, the next request will pick it up
+		}
+		return lookup;
+	}
+
+	/**
+	 * Rebuilds the outline geometry from the current blocks on the scan thread, e.g. after a single
+	 * block was added or removed. Does nothing while XRay is off.
+	 */
+	public static void requestGeometryRebuild()
+	{
+		if ( !xrayActive )
+			return;
+
+		executor.submit( () -> {
+			if ( Minecraft.getInstance().player != null )
+				Render.buildGeometry( Minecraft.getInstance().player.getPosition() );
+		} );
 	}
 }

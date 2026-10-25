@@ -1,6 +1,7 @@
 package pro.mikey.xray.xray;
 
 import pro.mikey.xray.XRay;
+import pro.mikey.xray.utils.PerfStats;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
@@ -26,7 +27,10 @@ public class Events
 	@SubscribeEvent
 	public static void chunkLoad( ChunkEvent.Load event )
 	{
-		Controller.requestBlockFinder( true );
+		// Only our own world matters (in single player the server's fires too), and a burst of loaded
+		// chunks only needs one rescan, which the next tick starts
+		if ( event.getWorld() != null && event.getWorld().isRemote() )
+			Controller.requestRescan();
 	}
 
 	@SubscribeEvent
@@ -44,5 +48,11 @@ public class Events
 			// this is a world pos of the player
 			Render.renderBlocks(event);
 		}
+	}
+
+	@SubscribeEvent
+	public static void onRenderTickEnd( TickEvent.RenderTickEvent event ) {
+		if ( event.phase == TickEvent.Phase.END && PerfStats.enabled() )
+			PerfStats.maybeReport();
 	}
 }

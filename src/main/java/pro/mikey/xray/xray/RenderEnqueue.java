@@ -1,6 +1,7 @@
 package pro.mikey.xray.xray;
 
 import pro.mikey.xray.utils.BlockData;
+import pro.mikey.xray.utils.PerfStats;
 import pro.mikey.xray.utils.Region;
 import pro.mikey.xray.utils.RenderBlockProps;
 import net.minecraft.block.BlockState;
@@ -8,48 +9,58 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.fluid.Fluids;
-import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.ChunkSection;
-import org.apache.commons.lang3.tuple.Pair;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.UUID;
 
 public class RenderEnqueue implements Runnable
 {
 	private final Region box;
+	private final BlockLookup lookup;
 
-	public RenderEnqueue(Region region )
+	public RenderEnqueue(Region region, BlockLookup lookup )
 	{
 		box = region;
+		this.lookup = lookup;
 	}
 
 	@Override
 	public void run() // Our thread code for finding syncRenderList near the player.
 	{
-		blockFinder();
+		boolean perf = PerfStats.enabled();
+		long start = perf ? System.nanoTime() : 0;
+		long allocStart = perf ? PerfStats.threadAllocatedBytes() : -1;
+		if ( perf )
+			PerfStats.scanStarted();
+
+		int hits = blockFinder();
+
+		if ( perf )
+			PerfStats.recordScan( System.nanoTime() - start, visited, hits, allocStart < 0 ? -1 : PerfStats.threadAllocatedBytes() - allocStart );
 	}
+
+	private long visited = 0; // blocks looked at by the last scan, for PerfStats
 
 	/**
 	 * Use Controller.requestBlockFinder() to trigger a scan.
 	 */
-	private void blockFinder() {
-        HashMap<UUID, BlockData> blocks = Controller.getBlockStore().getStore();
-        if ( blocks.isEmpty() ) {
-		    if( !Render.syncRenderList.isEmpty() )
-		        Render.syncRenderList.clear();
-            return; // no need to scan the region if there's nothing to find
+	private int blockFinder() {
+        final boolean lava = Controller.isLavaActive();
+        if ( lookup.isEmpty() && !lava ) {
+		    Render.clear();
+            return 0; // no need to scan the region if there's nothing to find
         }
 
 		final World world = Minecraft.getInstance().world;
         final PlayerEntity player = Minecraft.getInstance().player;
         if( world == null || player == null )
-        	return;
+        	return 0;
+
+		long visitedBlocks = 0;
 
 		final List<RenderBlockProps> renderQueue = new ArrayList<>();
 		int lowBoundX, highBoundX, lowBoundY, highBoundY, lowBoundZ, highBoundZ;
@@ -58,8 +69,7 @@ public class RenderEnqueue implements Runnable
 		BlockState currentState;
 		FluidState currentFluid;
 
-		ResourceLocation block;
-		Pair<BlockData, UUID> dataWithUUID;
+		BlockData blockData;
 
 		// Loop on chunks (x, z)
 		for ( int chunkX = box.minChunkX; chunkX <= box.maxChunkX; chunkX++ )
@@ -101,40 +111,32 @@ public class RenderEnqueue implements Runnable
 						for ( int j = lowBoundY; j <= highBoundY; j++ ) {
 							for ( int k = lowBoundZ; k <= highBoundZ; k++ ) {
 								currentState = ebs.getBlockState(i, j, k);
+								visitedBlocks++;
 								currentFluid = currentState.getFluidState();
 
-								if( (currentFluid.getFluid() == Fluids.LAVA || currentFluid.getFluid() == Fluids.FLOWING_LAVA) && Controller.isLavaActive() ) {
+								if( lava && (currentFluid.getFluid() == Fluids.LAVA || currentFluid.getFluid() == Fluids.FLOWING_LAVA) ) {
 									renderQueue.add(new RenderBlockProps(x + i, y + j, z + k, 0xff0000));
 									continue;
 								}
 
-								// Reject blacklisted blocks
-								if( Controller.blackList.contains(currentState.getBlock()) )
-									continue;
-
-								block = currentState.getBlock().getRegistryName();
-								if( block == null )
-									continue;
-
-								dataWithUUID = Controller.getBlockStore().getStoreByReference(block.toString());
-								if( dataWithUUID == null )
-									continue;
-
-								if( dataWithUUID.getKey() == null || !dataWithUUID.getKey().isDrawing() ) // fail safe
+								// Blacklisted and untracked blocks aren't in the lookup
+								blockData = lookup.get(currentState.getBlock());
+								if( blockData == null || !blockData.isDrawing() )
 									continue;
 
 								// Push the block to the render queue
-								renderQueue.add(new RenderBlockProps(x + i, y + j, z + k, dataWithUUID.getKey().getColor()));
+								renderQueue.add(new RenderBlockProps(x + i, y + j, z + k, blockData.getColor()));
 							}
 						}
 					}
 				}
 			}
 		}
-		final BlockPos playerPos = player.getPosition();
-		renderQueue.sort((t, t1) -> Double.compare(t1.getPos().distanceSq(playerPos), t.getPos().distanceSq((playerPos))));
-		Render.syncRenderList.clear();
-		Render.syncRenderList.addAll( renderQueue ); // Add all our found blocks to the Render.syncRenderList list. To be use by Render when drawing.
+		Render.setBlocks( renderQueue ); // Hand all our found blocks to Render
+		Render.buildGeometry( player.getPosition() );
+
+		visited = visitedBlocks;
+		return renderQueue.size();
 	}
 
 	/**
@@ -146,24 +148,20 @@ public class RenderEnqueue implements Runnable
 	 */
 	public static void checkBlock(BlockPos pos, BlockState state, boolean add )
 	{
-		if ( !Controller.isXRayActive() || Controller.getBlockStore().getStore().isEmpty() )
+		if ( !Controller.isXRayActive() )
 		    return; // just pass
 
 		// If we're removing then remove :D
 		if( !add ) {
-			Render.syncRenderList.remove( new RenderBlockProps(pos,0) );
+			Render.removeBlock( new RenderBlockProps(pos,0) );
 			return;
 		}
 
-		ResourceLocation block = state.getBlock().getRegistryName();
-		if( block == null )
-			return;
-
-		Pair<BlockData, UUID> dataWithUUID = Controller.getBlockStore().getStoreByReference(block.toString());
-		if( dataWithUUID == null || dataWithUUID.getKey() == null || !dataWithUUID.getKey().isDrawing() )
+		BlockData blockData = Controller.getLookup().get(state.getBlock());
+		if( blockData == null || !blockData.isDrawing() )
 			return;
 
 		// the block was added to the world, let's add it to the drawing buffer
-		Render.syncRenderList.add(new RenderBlockProps(pos, dataWithUUID.getKey().getColor()) );
+		Render.addBlock( new RenderBlockProps(pos, blockData.getColor()) );
 	}
 }
