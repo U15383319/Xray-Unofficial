@@ -4,7 +4,8 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath group: 'net.minecraftforge.gradle', name: 'ForgeGradle', version: '5.1.+', changing: true
+        // 5.1 is the last ForgeGradle line that supports Gradle 7 and Java 11
+        classpath group: 'net.minecraftforge.gradle', name: 'ForgeGradle', version: '5.1.77'
     }
 }
 
@@ -17,14 +18,21 @@ version = mod_version
 group= "pro.mikey.xray"
 archivesBaseName = "advanced-xray-forge-${game_version}"
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(8)
+// Develop and run on Java 11, but keep the jar loadable on Java 8, the launcher's default for 1.16.5
+java.toolchain.languageVersion = JavaLanguageVersion.of(11)
+compileJava {
+    // Only our own sources: ForgeGradle's internal compile steps run on Java 8, which has no --release
+    options.encoding = 'UTF-8'
+    options.release = 8
+}
 
 minecraft {
     mappings channel: 'snapshot', version: forge_mappings
 
     runs {
         client {
-            workingDirectory project.file('run')
+            // Separate from the 1.12.2 branch's run folder, so saves and configs never mix
+            workingDirectory project.file('run-1.16.5')
             property 'forge.logging.markers', 'SCAN,REGISTRIES,REGISTRYDUMP'
             property 'forge.logging.console.level', 'debug'
 
@@ -36,7 +44,7 @@ minecraft {
         }
 
         server {
-            workingDirectory project.file('run')
+            workingDirectory project.file('run-1.16.5')
             property 'forge.logging.markers', 'SCAN,REGISTRIES,REGISTRYDUMP'
             property 'forge.logging.console.level', 'debug'
 
@@ -66,12 +74,12 @@ jar {
 
 task deobfJar(type: Jar) {
     from(sourceSets.main.output)
-    archiveName = "${baseName}-${version}-deobf.${extension}"
+    archiveClassifier = 'deobf'
 }
 
 task sourcesJar(type: Jar) {
     from(sourceSets.main.allSource)
-    archiveName = "${baseName}-${version}-sources.${extension}"
+    archiveClassifier = 'sources'
 }
 
 artifacts {
@@ -89,13 +97,8 @@ publishing {
             version project.version
             from components.java
 
-            artifact deobfJar {
-                classifier 'deobf'
-            }
-
-            artifact sourcesJar {
-                classifier 'sources'
-            }
+            artifact deobfJar
+            artifact sourcesJar
 
             pom.withXml {
                 def node = asNode()
