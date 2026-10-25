@@ -1,0 +1,11 @@
+# Optional mods for the dev client (runClient), e.g. to test compatibility.
+# Copy this file to dev-mods.properties (ignored by git) and point the entries at the jars of a normal install.
+# Use forward slashes in paths, e.g. C:/Games/.minecraft/mods/rubidium-mc1.16.5-0.2.13.jar
+# Leave an entry empty, or delete the file, to turn it off. See gradle/dev-mods.gradle for how it works.
+
+# Rubidium, Sodium for Forge 1.16.5
+rubidium=
+
+# Oculus, Iris shaders for Forge 1.16.5 (needs Rubidium). A patched dev-only copy is used, which misses a few
+# Oculus features in the dev client, so always confirm shader compatibility in a normal game too.
+oculus=

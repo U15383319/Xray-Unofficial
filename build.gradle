@@ -58,6 +58,9 @@ dependencies {
     minecraft "net.minecraftforge:forge:${game_version}-${forge_version}"
 }
 
+// Optional extra mods for the dev client, configured in dev-mods.properties
+apply from: 'gradle/dev-mods.gradle'
+
 jar {
     manifest {
         attributes([

@@ -1,0 +1,122 @@
+// Optional mods for the dev client (runClient), e.g. to test compatibility with Rubidium and Oculus.
+// Off unless dev-mods.properties (ignored by git, see dev-mods.properties.example) points at the mods' jars.
+//
+// The jars are taken from a normal install and remapped by ForgeGradle (fg.deobf). Oculus also needs a
+// patched dev-only copy: this workspace uses MCP mappings, so some of its mixin targets have different names
+// or signatures than the ones Oculus was built against and it would crash on startup. The copy skips
+// injections that can't be applied and drops the mixins that fail validation outright. That only costs some
+// Oculus features inside the dev client (particle sorting and a couple of shadow pass tweaks); always confirm
+// shader compatibility in a normal game as well.
+
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
+import java.security.MessageDigest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
+def devModsFile = file('dev-mods.properties')
+if (!devModsFile.exists())
+    return
+
+def devMods = new Properties()
+devModsFile.withInputStream { devMods.load(it) }
+
+// Oculus mixins that fail validation in this workspace even when their injections are optional
+def oculusMixinsToRemove = [
+        'mixins.oculus.json:MixinEntityRenderDispatcher',
+        'mixins.oculus.json:shadows.MixinPreventRebuildNearInShadowPass',
+]
+
+def outputDir = file("${buildDir}/dev-mods")
+
+def shortHash = { File jar ->
+    MessageDigest.getInstance('SHA-1').digest(jar.bytes).encodeHex().toString().take(10)
+}
+
+def jarFor = { String key ->
+    def path = devMods.getProperty(key, '').trim()
+    if (path.isEmpty())
+        return null
+
+    def jar = file(path)
+    if (!jar.isFile())
+        throw new GradleException("dev-mods.properties: ${key} points at ${jar}, which doesn't exist")
+    return jar
+}
+
+// Copies every mixin config with optional injections and without the given mixins
+def patchMixins = { File source, File target, List<String> remove ->
+    target.parentFile.mkdirs()
+    new ZipFile(source).withCloseable { zin ->
+        new ZipOutputStream(target.newOutputStream()).withCloseable { zout ->
+            zin.entries().each { ZipEntry entry ->
+                byte[] data = zin.getInputStream(entry).bytes
+
+                if (entry.name ==~ /.*mixins?.*\.json/ && !entry.name.contains('refmap')) {
+                    def config = new JsonSlurper().parse(data)
+                    config.injectors = (config.injectors ?: [:]) + [defaultRequire: 0]
+                    remove.each { String ref ->
+                        def (configName, mixin) = ref.split(':')
+                        if (entry.name == configName)
+                            ['mixins', 'client', 'server'].each { side -> config[side]?.remove(mixin) }
+                    }
+                    data = JsonOutput.prettyPrint(JsonOutput.toJson(config)).getBytes('UTF-8')
+                }
+
+                zout.putNextEntry(new ZipEntry(entry.name))
+                zout.write(data)
+                zout.closeEntry()
+            }
+        }
+    }
+}
+
+// Files in outputDir are named <module>-<version>.jar so they resolve as local:<module>:<version>.
+// The version carries the source jar's hash, so ForgeGradle's remapping cache never serves an old copy.
+def devModCoordinates = []
+
+def rubidium = jarFor('rubidium')
+if (rubidium != null) {
+    def version = shortHash(rubidium)
+    copy {
+        from rubidium
+        into outputDir
+        rename { "rubidium-${version}.jar" }
+    }
+    devModCoordinates << "local:rubidium:${version}"
+}
+
+def oculus = jarFor('oculus')
+if (oculus != null) {
+    def version = shortHash(oculus)
+    def patched = new File(outputDir, "oculus-${version}.jar")
+    def script = file('gradle/dev-mods.gradle')
+    if (!patched.exists() || patched.lastModified() < script.lastModified())
+        patchMixins(oculus, patched, oculusMixinsToRemove)
+    devModCoordinates << "local:oculus:${version}"
+}
+
+if (devModCoordinates.isEmpty())
+    return
+
+logger.lifecycle("Dev client mods: ${devModCoordinates.join(', ')}")
+
+repositories {
+    flatDir { dirs outputDir }
+}
+
+dependencies {
+    devModCoordinates.each { runtimeOnly fg.deobf(it) }
+}
+
+minecraft {
+    runs {
+        client {
+            // Let the remapped mixin mods find their targets by MCP names
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${buildDir}/createSrgToMcp/output.srg"
+        }
+    }
+}

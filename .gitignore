@@ -16,6 +16,7 @@ out
 # gradle
 build
 .gradle
+dev-mods.properties
 
 # other
 eclipse
