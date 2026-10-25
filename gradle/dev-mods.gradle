@@ -111,12 +111,4 @@ dependencies {
     devModCoordinates.each { runtimeOnly fg.deobf(it) }
 }
 
-minecraft {
-    runs {
-        client {
-            // Let the remapped mixin mods find their targets by MCP names
-            property 'mixin.env.remapRefMap', 'true'
-            property 'mixin.env.refMapRemappingFile', "${buildDir}/createSrgToMcp/output.srg"
-        }
-    }
-}
+// The client run already remaps mixin refmaps to MCP names (see build.gradle), which the remapped mods need too

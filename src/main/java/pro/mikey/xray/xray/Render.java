@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 public class Render
 {
-    // Written by the scan thread and block events, read when building geometry. Guarded by itself.
+    // Written by the scan thread, read when building geometry. Guarded by itself.
     private static final List<RenderBlockProps> blocks = new ArrayList<>();
 
     /**
@@ -69,24 +69,6 @@ public class Render
             blocks.clear();
             blocks.addAll( found );
         }
-    }
-
-    static void addBlock( RenderBlockProps block )
-    {
-        synchronized( blocks ) {
-            blocks.add( block );
-        }
-        Controller.requestGeometryRebuild();
-    }
-
-    static void removeBlock( RenderBlockProps block )
-    {
-        boolean removed;
-        synchronized( blocks ) {
-            removed = blocks.remove( block );
-        }
-        if( removed )
-            Controller.requestGeometryRebuild();
     }
 
     static void clear()

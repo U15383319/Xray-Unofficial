@@ -41,6 +41,9 @@ public class Controller
 	// Block -> entry snapshot of blockStore used by the scanner, rebuilt whenever the store changes
 	private static volatile BlockLookup lookup = BlockLookup.EMPTY;
 
+	// What the scanner already knows about the world around the player
+	private static final SectionCache sectionCache = new SectionCache();
+
 	// Thread management: one scan at a time, on our own thread rather than the shared server executor
 	private static final ExecutorService executor = Executors.newSingleThreadExecutor( runnable -> {
 		Thread thread = new Thread( runnable, "XRay scanner" );
@@ -52,12 +55,23 @@ public class Controller
 	private static volatile boolean rescanRequested = false;
 
 	// Draw states
-	private static boolean xrayActive = false; // Off by default
+	private static volatile boolean xrayActive = false; // Off by default
 	private static boolean lavaActive = Configuration.store.lavaActive.get();
 
     public static BlockStore getBlockStore() {
         return blockStore;
     }
+
+	public static SectionCache getSectionCache() {
+		return sectionCache;
+	}
+
+	/**
+	 * @return true while XRay is on, without the world/player checks of {@link #isXRayActive()}. Safe from any thread.
+	 */
+	public static boolean isActive() {
+		return xrayActive;
+	}
 
     // Public accessors
 	public static boolean isXRayActive() { return xrayActive && Minecraft.getInstance().world != null && Minecraft.getInstance().player != null; }
@@ -66,6 +80,7 @@ public class Controller
 		if ( !xrayActive) // enable drawing
 		{
 			Render.clear(); // first, clear the buffer
+			sectionCache.invalidateAll();
 			xrayActive = true; // then, enable drawing
 			requestBlockFinder( true ); // finally, force a refresh
 
@@ -89,6 +104,7 @@ public class Controller
 	public static void toggleLava() {
     	lavaActive = !lavaActive;
     	Configuration.store.lavaActive.set(lavaActive);
+    	requestRescan(); // lava is always cached, it only needs collecting again
 	}
 
 	public static int getRadius() { return distanceList[Configuration.store.radius.get()]; }
@@ -170,13 +186,6 @@ public class Controller
 		rescanRequested = true;
 	}
 
-	/**
-	 * @return the last built lookup, may be slightly behind the store until the next scan is requested
-	 */
-	public static BlockLookup getLookup() {
-		return lookup;
-	}
-
 	private static BlockLookup refreshLookup()
 	{
 		BlockLookup current = lookup;
@@ -190,20 +199,5 @@ public class Controller
 			// The GUI changed the store under us, the next request will pick it up
 		}
 		return lookup;
-	}
-
-	/**
-	 * Rebuilds the outline geometry from the current blocks on the scan thread, e.g. after a single
-	 * block was added or removed. Does nothing while XRay is off.
-	 */
-	public static void requestGeometryRebuild()
-	{
-		if ( !xrayActive )
-			return;
-
-		executor.submit( () -> {
-			if ( Minecraft.getInstance().player != null )
-				Render.buildGeometry( Minecraft.getInstance().player.getPosition() );
-		} );
 	}
 }
