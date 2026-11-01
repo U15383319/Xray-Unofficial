@@ -5,6 +5,11 @@
   "xray.single.add": "Ajouter",
   "xray.single.delete": "Supprimer",
   "xray.single.save": "Sauvegarder",
+  "xray.single.auto_color": "Couleur auto",
+
+  "xray.legend.more": "+%d de plus",
+  "xray.target.single": "%1$s · à %2$d blocs",
+  "xray.target.group": "%1$s ×%2$d · à %3$d blocs",
 
   "xray.color.red": "Rouge",
   "xray.color.green": "Vert",

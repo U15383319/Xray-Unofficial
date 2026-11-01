@@ -1,6 +1,10 @@
 package pro.mikey.xray.xray;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -29,28 +33,36 @@ public class SectionCache
     /**
      * Stands in for lava, which is always cached and only collected while lava is shown
      */
-    public static final BlockData LAVA = new BlockData( "Lava", "minecraft:lava", 0xff0000, ItemStack.EMPTY, true, -1 );
+    public static final BlockData LAVA = new BlockData( "Lava", "minecraft:lava", 0xff0000, new ItemStack( Items.LAVA_BUCKET ), true, -1 );
 
     /**
-     * Tracked blocks of one section: local indexes ((y << 8) | (z << 4) | x) and their entries
+     * The shape of every full cube, compared by identity
+     */
+    public static final AABB FULL_CUBE = new AABB( 0, 0, 0, 1, 1, 1 );
+
+    /**
+     * Tracked blocks of one section: local indexes ((y << 8) | (z << 4) | x), their entries and outline
+     * bounding boxes (relative to the block, {@link #FULL_CUBE} itself for full cubes)
      */
     private static final class Section
     {
-        static final Section EMPTY = new Section( new int[0], new BlockData[0] );
+        static final Section EMPTY = new Section( new int[0], new BlockData[0], new AABB[0] );
 
         final int[] indexes;
         final BlockData[] entries;
+        final AABB[] boxes;
 
-        Section( int[] indexes, BlockData[] entries )
+        Section( int[] indexes, BlockData[] entries, AABB[] boxes )
         {
             this.indexes = indexes;
             this.entries = entries;
+            this.boxes = boxes;
         }
     }
 
     public interface HitConsumer
     {
-        void accept( int x, int y, int z, BlockData entry );
+        void accept( int x, int y, int z, BlockData entry, AABB box );
     }
 
     // Scan thread only
@@ -155,7 +167,7 @@ public class SectionCache
                         continue;
                     }
 
-                    sections.put( k, scanSection( section, lookup ) );
+                    sections.put( k, scanSection( world, cx, sy, cz, section, lookup ) );
                     visited += 4096;
                 }
             }
@@ -164,11 +176,13 @@ public class SectionCache
         return visited;
     }
 
-    private static Section scanSection( LevelChunkSection section, BlockLookup lookup )
+    private static Section scanSection( Level world, int cx, int sy, int cz, LevelChunkSection section, BlockLookup lookup )
     {
         int[] indexes = null;
         BlockData[] entries = null;
+        AABB[] boxes = null;
         int count = 0;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
         for( int y = 0; y < 16; y++ )
             for( int z = 0; z < 16; z++ )
@@ -186,21 +200,45 @@ public class SectionCache
                     if( indexes == null ) {
                         indexes = new int[16];
                         entries = new BlockData[16];
+                        boxes = new AABB[16];
                     }
                     else if( count == indexes.length ) {
                         indexes = Arrays.copyOf( indexes, count * 2 );
                         entries = Arrays.copyOf( entries, count * 2 );
+                        boxes = Arrays.copyOf( boxes, count * 2 );
                     }
 
                     indexes[count] = (y << 8) | (z << 4) | x;
                     entries[count] = entry;
+                    boxes[count] = entry == LAVA ? FULL_CUBE : shapeOf( state, world, pos.set( (cx << 4) | x, (sy << 4) | y, (cz << 4) | z ) );
                     count++;
                 }
 
         if( count == 0 )
             return Section.EMPTY;
 
-        return new Section( Arrays.copyOf( indexes, count ), Arrays.copyOf( entries, count ) );
+        return new Section( Arrays.copyOf( indexes, count ), Arrays.copyOf( entries, count ), Arrays.copyOf( boxes, count ) );
+    }
+
+    /**
+     * The bounding box of the block's outline shape, so slabs, chests, torches... get an outline that fits
+     */
+    private static AABB shapeOf( BlockState state, Level world, BlockPos pos )
+    {
+        try {
+            VoxelShape shape = state.getShape( world, pos );
+            if( shape.isEmpty() )
+                return FULL_CUBE;
+
+            AABB box = shape.bounds();
+            if( box.minX == 0 && box.minY == 0 && box.minZ == 0 && box.maxX == 1 && box.maxY == 1 && box.maxZ == 1 )
+                return FULL_CUBE;
+
+            return box;
+        }
+        catch( Exception e ) {
+            return FULL_CUBE; // some modded blocks don't like being asked from another thread
+        }
     }
 
     /**
@@ -236,7 +274,7 @@ public class SectionCache
                         if( x < box.minX || x > box.maxX || y < box.minY || y > box.maxY || z < box.minZ || z > box.maxZ )
                             continue;
 
-                        consumer.accept( x, y, z, entry );
+                        consumer.accept( x, y, z, entry, section.boxes[i] );
                         hits++;
                     }
                 }

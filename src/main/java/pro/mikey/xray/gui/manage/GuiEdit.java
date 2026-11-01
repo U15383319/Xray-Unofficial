@@ -6,11 +6,15 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Block;
 import net.minecraftforge.client.gui.widget.ForgeSlider;
+import net.minecraftforge.registries.ForgeRegistries;
 import org.apache.commons.lang3.tuple.Pair;
 import pro.mikey.xray.ClientController;
 import pro.mikey.xray.gui.GuiSelectionScreen;
 import pro.mikey.xray.gui.utils.GuiBase;
+import pro.mikey.xray.utils.BlockColorSampler;
 import pro.mikey.xray.utils.BlockData;
 import pro.mikey.xray.xray.Controller;
 
@@ -39,6 +43,19 @@ public class GuiEdit extends GuiBase {
 
             this.onClose();
             getMinecraft().setScreen(new GuiSelectionScreen());
+        }));
+
+        addRenderableWidget(new Button((getWidth() / 2) + 78, getHeight() / 2 - 38, 120, 20, Component.translatable("xray.single.auto_color"), b -> {
+            ResourceLocation name = ResourceLocation.tryParse(this.block.getBlockName());
+            Block target = name == null ? null : ForgeRegistries.BLOCKS.getValue(name);
+            if (target == null)
+                return;
+
+            // Same pick as when adding a block, ignoring this entry's own current colour
+            int color = BlockColorSampler.pickFor(target.defaultBlockState(), this.block);
+            setSlider(redSlider, color >> 16 & 0xff);
+            setSlider(greenSlider, color >> 8 & 0xff);
+            setSlider(blueSlider, color & 0xff);
         }));
 
         addRenderableWidget(new Button((getWidth() / 2) + 78, getHeight() / 2 + 58, 120, 20, Component.translatable("xray.single.cancel"), b -> {
@@ -71,6 +88,10 @@ public class GuiEdit extends GuiBase {
         oreName = new EditBox(getMinecraft().font, getWidth() / 2 - 138, getHeight() / 2 - 63, 202, 20, Component.literal(""));
         oreName.setValue(this.block.getEntryName());
         addRenderableWidget(oreName);
+    }
+
+    private static void setSlider(ForgeSlider slider, int value) {
+        slider.setValue(value); // also updates its label
     }
 
     @Override

@@ -1,24 +1,40 @@
 package pro.mikey.xray.xray;
 
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
+import com.mojang.math.Matrix4f;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.client.event.RenderLevelLastEvent;
+import pro.mikey.xray.Configuration;
+import pro.mikey.xray.utils.BlockData;
 import pro.mikey.xray.utils.PerfStats;
-import pro.mikey.xray.utils.RenderBlockProps;
 
-import java.util.ArrayList;
-import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicReference;
 
 public class Render {
-    // Written by the scan thread, read when building geometry. Guarded by itself.
-    private static final List<RenderBlockProps> blocks = new ArrayList<>();
+    /**
+     * How many blocks of an entry the last scan found, for the HUD legend
+     */
+    public static final class LegendEntry {
+        public final BlockData entry;
+        public final int count;
+
+        public LegendEntry(BlockData entry, int count) {
+            this.entry = entry;
+            this.count = count;
+        }
+    }
+
+    private static volatile List<LegendEntry> legend = Collections.emptyList();
+    // Touching blocks found by the last scan, closest first, to find the one being looked at
+    private static volatile List<ScanHits.Group> groups = Collections.emptyList();
 
     /**
      * Outline vertices built off the render thread, waiting to be uploaded. A buffer of null means
@@ -31,32 +47,39 @@ public class Render {
     private static final ConcurrentLinkedQueue<BufferBuilder> spareBuffers = new ConcurrentLinkedQueue<>();
 
     // Render thread only: every outline in one VBO, relative to the origin
-    private static VertexBuffer vertexBuffer;
-    private static boolean empty = true;
+    private static final LineMesh outlines = new LineMesh();
     private static int originX, originY, originZ;
 
     /**
-     * Replaces everything we draw with the result of a scan. Call {@link #buildGeometry} afterwards.
+     * @param entries sorted the way they should be listed
      */
-    static void setBlocks(Collection<RenderBlockProps> found) {
-        synchronized (blocks) {
-            blocks.clear();
-            blocks.addAll(found);
-        }
+    static void setLegend(List<LegendEntry> entries) {
+        legend = Collections.unmodifiableList(entries);
+    }
+
+    public static List<LegendEntry> getLegend() {
+        return legend;
+    }
+
+    static void setGroups(List<ScanHits.Group> found) {
+        groups = Collections.unmodifiableList(found);
+    }
+
+    static List<ScanHits.Group> getGroups() {
+        return groups;
     }
 
     static void clear() {
-        synchronized (blocks) {
-            blocks.clear();
-        }
+        legend = Collections.emptyList();
+        groups = Collections.emptyList();
         recycle(pendingGeometry.getAndSet(NO_GEOMETRY));
     }
 
     /**
-     * Turns the current blocks into outline vertices. Runs on the scan thread so the render thread only
+     * Turns the found blocks into outline vertices. Runs on the scan thread so the render thread only
      * has to upload the result; vertices are relative to an origin near the player to keep float precision.
      */
-    static void buildGeometry(BlockPos origin) {
+    static void buildGeometry(ScanHits hits, BlockPos origin) {
         long start = System.nanoTime();
 
         BufferBuilder buffer = spareBuffers.poll();
@@ -65,15 +88,9 @@ public class Render {
 
         buffer.discard();
         buffer.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
-        int count;
-        synchronized (blocks) {
-            count = blocks.size();
-            for (RenderBlockProps block : blocks)
-                renderBlock(buffer, block, origin);
-        }
+        int vertexCount = hits.writeOutlines(buffer, origin.getX(), origin.getY(), origin.getZ(), Configuration.general.mergeOutlines.get());
         BufferBuilder.RenderedBuffer vertices = buffer.end();
 
-        int vertexCount = count * 24;
         recycle(pendingGeometry.getAndSet(new Geometry(buffer, vertices, origin.getX(), origin.getY(), origin.getZ(), vertexCount)));
 
         if (PerfStats.enabled())
@@ -100,10 +117,11 @@ public class Render {
         if (geometry != null)
             upload(geometry);
 
-        if (empty)
+        if (outlines.isEmpty())
             return;
 
         Vec3 view = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        Matrix4f projection = event.getProjectionMatrix();
 
         // No GL_LINE_SMOOTH: anti-aliased lines made drawing about ten times slower with many outlines
         RenderSystem.enableBlend();
@@ -114,11 +132,12 @@ public class Render {
         PoseStack matrix = event.getPoseStack();
         matrix.pushPose();
         matrix.translate(originX - view.x, originY - view.y, originZ - view.z);
-        vertexBuffer.bind();
-        vertexBuffer.drawWithShader(matrix.last().pose(), event.getProjectionMatrix().copy(), GameRenderer.getPositionColorShader());
-        VertexBuffer.unbind();
+        drawLines(outlines, matrix.last().pose(), projection, lineRadius());
         matrix.popPose();
 
+        Target.drawHighlight(matrix, view, projection);
+
+        RenderSystem.defaultBlendFunc();
         RenderSystem.enableDepthTest();
         RenderSystem.disableBlend();
     }
@@ -129,24 +148,15 @@ public class Render {
     private static void upload(Geometry geometry) {
         long start = System.nanoTime();
 
-        empty = geometry.vertexCount() == 0;
-        if (geometry.buffer() == null)
-            return;
-        if (empty) {
-            recycle(geometry);
+        if (geometry.buffer() == null) {
+            outlines.clear();
             return;
         }
-
-        if (vertexBuffer == null)
-            vertexBuffer = new VertexBuffer();
 
         originX = geometry.originX();
         originY = geometry.originY();
         originZ = geometry.originZ();
-        // Since 1.19 a VBO has to be bound to upload into it; the upload releases the vertices
-        vertexBuffer.bind();
-        vertexBuffer.upload(geometry.vertices());
-        VertexBuffer.unbind();
+        outlines.upload(geometry.vertices(), geometry.vertexCount());
 
         recycle(geometry);
 
@@ -154,46 +164,54 @@ public class Render {
             PerfStats.recordUpload(System.nanoTime() - start);
     }
 
-    private static void renderBlock(BufferBuilder buffer, RenderBlockProps props, BlockPos origin) {
-        final float size = 1.0f, opacity = 1F;
-        final float red = (props.getColor() >> 16 & 0xff) / 255f;
-        final float green = (props.getColor() >> 8 & 0xff) / 255f;
-        final float blue = (props.getColor() & 0xff) / 255f;
-        final int x = props.getPos().getX() - origin.getX(), y = props.getPos().getY() - origin.getY(), z = props.getPos().getZ() - origin.getZ();
+    /**
+     * How many pixels the configured outline thickness adds on each side of a 1 pixel line
+     */
+    static int lineRadius() {
+        return (int) Math.floor((Configuration.general.outlineThickness.get() - 1) / 2 + 0.5);
+    }
 
-        buffer.vertex(x, y + size, z).color(red, green, blue, opacity).endVertex();
-        buffer.vertex(x + size, y + size, z).color(red, green, blue, opacity).endVertex();
-        buffer.vertex(x + size, y + size, z).color(red, green, blue, opacity).endVertex();
-        buffer.vertex(x + size, y + size, z + size).color(red, green, blue, opacity).endVertex();
-        buffer.vertex(x + size, y + size, z + size).color(red, green, blue, opacity).endVertex();
-        buffer.vertex(x, y + size, z + size).color(red, green, blue, opacity).endVertex();
-        buffer.vertex(x, y + size, z + size).color(red, green, blue, opacity).endVertex();
-        buffer.vertex(x, y + size, z).color(red, green, blue, opacity).endVertex();
+    /**
+     * Draws lines thickened by {@code radius} pixels on each side, on top of a pass one pixel wider that
+     * darkens what's behind them, to keep them readable on any background.
+     *
+     * Wide lines don't exist in the core OpenGL profile Minecraft uses since 1.17, and its own thick line
+     * shader needs more than twice the vertex data, so lines are thickened by drawing the same 1 pixel
+     * lines again shifted by whole pixels on the screen.
+     */
+    static void drawLines(LineMesh mesh, Matrix4f modelView, Matrix4f projection, int radius) {
+        if (Configuration.general.outlineShadow.get()) {
+            RenderSystem.blendFunc(GlStateManager.SourceFactor.ZERO, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
+            drawShifted(mesh, modelView, projection, radius + 1);
+            RenderSystem.defaultBlendFunc();
+        }
 
-        // BOTTOM
-        buffer.vertex(x + size, y, z).color(red, green, blue, opacity).endVertex();
-        buffer.vertex(x + size, y, z + size).color(red, green, blue, opacity).endVertex();
-        buffer.vertex(x + size, y, z + size).color(red, green, blue, opacity).endVertex();
-        buffer.vertex(x, y, z + size).color(red, green, blue, opacity).endVertex();
-        buffer.vertex(x, y, z + size).color(red, green, blue, opacity).endVertex();
-        buffer.vertex(x, y, z).color(red, green, blue, opacity).endVertex();
-        buffer.vertex(x, y, z).color(red, green, blue, opacity).endVertex();
-        buffer.vertex(x + size, y, z).color(red, green, blue, opacity).endVertex();
+        drawShifted(mesh, modelView, projection, radius);
+    }
 
-        // Edge 1
-        buffer.vertex(x + size, y, z + size).color(red, green, blue, opacity).endVertex();
-        buffer.vertex(x + size, y + size, z + size).color(red, green, blue, opacity).endVertex();
+    /**
+     * Draws the mesh at every whole pixel offset within {@code radius} (a diamond, so lines of any direction
+     * get about as thick)
+     */
+    private static void drawShifted(LineMesh mesh, Matrix4f modelView, Matrix4f projection, int radius) {
+        Window window = Minecraft.getInstance().getWindow();
+        float pixelX = 2f / window.getWidth(), pixelY = 2f / window.getHeight();
 
-        // Edge 2
-        buffer.vertex(x + size, y, z).color(red, green, blue, opacity).endVertex();
-        buffer.vertex(x + size, y + size, z).color(red, green, blue, opacity).endVertex();
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dy = -radius; dy <= radius; dy++) {
+                if (Math.abs(dx) + Math.abs(dy) > radius)
+                    continue;
 
-        // Edge 3
-        buffer.vertex(x, y, z + size).color(red, green, blue, opacity).endVertex();
-        buffer.vertex(x, y + size, z + size).color(red, green, blue, opacity).endVertex();
+                if (dx == 0 && dy == 0) {
+                    mesh.draw(modelView, projection);
+                    continue;
+                }
 
-        // Edge 4
-        buffer.vertex(x, y, z).color(red, green, blue, opacity).endVertex();
-        buffer.vertex(x, y + size, z).color(red, green, blue, opacity).endVertex();
+                // Moves clip space x, y by whole pixels whatever the depth: x' = x + offset * w
+                Matrix4f shifted = Matrix4f.createTranslateMatrix(dx * pixelX, dy * pixelY, 0);
+                shifted.multiply(projection);
+                mesh.draw(modelView, shifted);
+            }
+        }
     }
 }
