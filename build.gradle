@@ -1,41 +1,63 @@
 plugins {
-    id "dev.architectury.loom" version "0.12.0-SNAPSHOT"
+    id 'eclipse'
+    id 'idea'
     id 'maven-publish'
+    // 6.0 is the ForgeGradle line Forge's own final 1.19.2 MDK uses, with Gradle 8
+    id 'net.minecraftforge.gradle' version '6.0.54'
     id "com.matthewprenger.cursegradle" version "1.4.0"
 }
 
-sourceCompatibility = targetCompatibility = compileJava.sourceCompatibility = compileJava.targetCompatibility = 17
-
 def ENV = System.getenv()
+
 version = "${minecraft_version}-${mod_version}-build.${ENV.GITHUB_RUN_NUMBER ?: 9999}"
 group= "pro.mikey"
-archivesBaseName = "advanced-xray-forge"
+base {
+    archivesName = "advanced-xray-forge"
+}
 
-loom {
-    silentMojangMappingsLicense()
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
-    forge {
+// Sources are UTF-8 whatever the system's default encoding (e.g. GBK on a Chinese Windows)
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
 
-        launches {
-            data {
-                arg "--existing", file("src/main/resources").absolutePath
+minecraft {
+    mappings channel: 'official', version: "${minecraft_version}"
+
+    // ForgeGradle 6 needs this for the resources to be found when running from the IDE
+    copyIdeResources = true
+
+    runs {
+        client {
+            workingDirectory project.file('run-1.19.2')
+
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'debug'
+
+            mods {
+                xray {
+                    source sourceSets.main
+                }
+            }
+        }
+
+        data {
+            workingDirectory project.file('run-1.19.2')
+
+            args '--mod', 'xray', '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
+
+            mods {
+                xray {
+                    source sourceSets.main
+                }
             }
         }
     }
 }
 
-repositories {
-}
-
 dependencies {
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings loom.officialMojangMappings()
-
-    forge "net.minecraftforge:forge:${project.minecraft_version}-${project.forge_version}"
-}
-
-compileJava {
-    options.encoding = "UTF-8"
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
 }
 
 java {
@@ -44,7 +66,7 @@ java {
 
 jar {
     from("LICENSE") {
-        rename { "${it}_${project.archivesBaseName}" }
+        rename { "${it}_${base.archivesName.get()}" }
     }
 
     manifest {
@@ -60,10 +82,12 @@ jar {
     }
 }
 
+jar.finalizedBy('reobfJar')
+
 publishing {
     publications {
         mavenJava(MavenPublication) {
-            artifactId = rootProject.archivesBaseName
+            artifactId = base.archivesName.get()
             from components.java
         }
     }
@@ -91,7 +115,7 @@ if (ENV.CURSE_DEPLOY_TOKEN) {
             addGameVersion "$minecraft_version"
             changelog = "See [Commit history](https://github.com/AdvancedXRay/XRay-Mod/commits/main)"
             changelogType = 'markdown'
-            mainArtifact(remapJar)
+            mainArtifact(jar)
         }
     }
 }
