@@ -5,8 +5,12 @@ import net.minecraftforge.client.gui.widget.Slider;
 import pro.mikey.xray.ClientController;
 import pro.mikey.xray.gui.GuiSelectionScreen;
 import pro.mikey.xray.gui.utils.GuiBase;
+import pro.mikey.xray.utils.BlockColorSampler;
 import pro.mikey.xray.utils.BlockData;
 import pro.mikey.xray.xray.Controller;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Block;
+import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Button;
 import com.mojang.blaze3d.platform.Lighting;
@@ -42,6 +46,19 @@ public class GuiEdit extends GuiBase {
             getMinecraft().setScreen(new GuiSelectionScreen());
         }));
 
+        addRenderableWidget(new Button((getWidth() / 2) + 78, getHeight() / 2 - 38, 120, 20, new TranslatableComponent("xray.single.auto_color"), b -> {
+            ResourceLocation name = ResourceLocation.tryParse(this.block.getBlockName());
+            Block target = name == null ? null : ForgeRegistries.BLOCKS.getValue(name);
+            if (target == null)
+                return;
+
+            // Same pick as when adding a block, ignoring this entry's own current colour
+            int color = BlockColorSampler.pickFor(target.defaultBlockState(), this.block);
+            setSlider(redSlider, color >> 16 & 0xff);
+            setSlider(greenSlider, color >> 8 & 0xff);
+            setSlider(blueSlider, color & 0xff);
+        }));
+
         addRenderableWidget(new Button((getWidth() / 2) + 78, getHeight() / 2 + 58, 120, 20, new TranslatableComponent("xray.single.cancel"), b -> {
             this.onClose();
             this.getMinecraft().setScreen(new GuiSelectionScreen());
@@ -72,6 +89,11 @@ public class GuiEdit extends GuiBase {
         oreName = new EditBox(getMinecraft().font, getWidth() / 2 - 138, getHeight() / 2 - 63, 202, 20, new TextComponent(""));
         oreName.setValue(this.block.getEntryName());
         addRenderableWidget(oreName);
+    }
+
+    private static void setSlider(Slider slider, int value) {
+        slider.setValue(value);
+        slider.updateSlider();
     }
 
     @Override

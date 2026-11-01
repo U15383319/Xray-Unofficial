@@ -19,6 +19,11 @@ base {
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
+// Sources are UTF-8 whatever the system's default encoding (e.g. GBK on a Chinese Windows)
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
 minecraft {
     mappings channel: 'official', version: "${game_version}"
 //    accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg')
@@ -49,6 +54,14 @@ minecraft {
 dependencies {
     minecraft "net.minecraftforge:forge:${game_version}-${forge_version}"
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+
+    // Unit tests for the parts that don't need the game, e.g. the colour picking
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.9.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.9.3'
+}
+
+test {
+    useJUnitPlatform()
 }
 
 mixin {
