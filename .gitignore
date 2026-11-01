@@ -27,3 +27,8 @@ CREDITS-fml.txt
 classes/
 .DS_Store
 /logs/
+
+# dev clients of each game version
+run-*
+# local paths of optional dev client mods (see the 1.16.5 branch)
+dev-mods.properties

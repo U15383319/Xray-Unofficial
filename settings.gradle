@@ -1,9 +1,20 @@
 pluginManagement {
     repositories {
-        maven { url "https://maven.creeperhost.net/" }
-        maven { url "https://maven.shedaniel.me/" }
         gradlePluginPortal()
+        maven {
+            name = 'MinecraftForge'
+            url = 'https://maven.minecraftforge.net/'
+        }
+        maven {
+            name = 'Sponge'
+            url = 'https://repo.spongepowered.org/repository/maven-public/'
+        }
     }
+}
+
+plugins {
+    // Downloads a Java 17 toolchain when none is installed
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '0.7.0'
 }
 
 rootProject.name = 'advanced-xray-forge'
