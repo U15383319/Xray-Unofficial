@@ -1,25 +1,23 @@
 package pro.mikey.xray.xray;
 
-import net.minecraft.Util;
-import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.Level;
 import pro.mikey.xray.Configuration;
 import pro.mikey.xray.store.BlockStore;
-import pro.mikey.xray.utils.RenderBlockProps;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import pro.mikey.xray.utils.Region;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 public class Controller {
     private static final int maxStepsToScan = 5;
-
-    private static boolean isSearching = false;
 
     // Block blackList
     // Todo: move this to a configurable thing
@@ -33,22 +31,45 @@ public class Controller {
 
     private static ChunkPos lastChunkPos = null;
 
-    public static final Set<RenderBlockProps> syncRenderList = Collections.synchronizedSet(new HashSet<>()); // this is accessed by threads
-
     /**
      * Global blockStore used for:
      * [Rendering, GUI, Configuration Handling]
      */
     private static BlockStore blockStore = new BlockStore();
 
-    // Thread management
+    // Block -> entry snapshot of blockStore used by the scanner, rebuilt whenever the store changes
+    private static volatile BlockLookup lookup = BlockLookup.EMPTY;
+
+    // What the scanner already knows about the world around the player
+    private static final SectionCache sectionCache = new SectionCache();
+
+    // Thread management: one scan at a time, on our own thread rather than the shared background executor
+    private static final ExecutorService executor = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "XRay scanner");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private static Future<?> task;
+    // A forced scan asked for while another one was running
+    private static volatile boolean rescanRequested = false;
 
     // Draw states
-    private static boolean xrayActive = false; // Off by default
+    private static volatile boolean xrayActive = false; // Off by default
     private static boolean lavaActive = Configuration.store.lavaActive.get();
 
     public static BlockStore getBlockStore() {
         return blockStore;
+    }
+
+    public static SectionCache getSectionCache() {
+        return sectionCache;
+    }
+
+    /**
+     * @return true while XRay is on, without the world/player checks of {@link #isXRayActive()}. Safe from any thread.
+     */
+    public static boolean isActive() {
+        return xrayActive;
     }
 
     // Public accessors
@@ -59,7 +80,8 @@ public class Controller {
     public static void toggleXRay() {
         if (!xrayActive) // enable drawing
         {
-            syncRenderList.clear(); // first, clear the buffer
+            Render.clear(); // first, clear the buffer
+            sectionCache.invalidateAll();
             xrayActive = true; // then, enable drawing
             requestBlockFinder(true); // finally, force a refresh
 
@@ -71,6 +93,7 @@ public class Controller {
                 Minecraft.getInstance().player.displayClientMessage(Component.translatable("xray.toggle.deactivated"), false);
 
             xrayActive = false;
+            Render.clear();
         }
     }
 
@@ -81,6 +104,7 @@ public class Controller {
     public static void toggleLava() {
         lavaActive = !lavaActive;
         Configuration.store.lavaActive.set(lavaActive);
+        requestRescan(); // lava is always cached, it only needs collecting again
     }
 
     public static int getRadius() {
@@ -111,7 +135,8 @@ public class Controller {
 
     /**
      * Precondition: world and player must be not null
-     * Has player moved since the last region scan?
+     * Has player moved to another chunk since the last region scan? The scanned chunks follow the player,
+     * moving them is cheap as only the newly covered chunks are scanned.
      * This method does not update the last player location so consecutive
      * calls yield the same result.
      *
@@ -121,12 +146,7 @@ public class Controller {
         if (Minecraft.getInstance().player == null)
             return false;
 
-        ChunkPos plyChunkPos = Minecraft.getInstance().player.chunkPosition();
-        int range = getHalfRange();
-
-        return lastChunkPos == null ||
-                plyChunkPos.x > lastChunkPos.x + range || plyChunkPos.x < lastChunkPos.x - range ||
-                plyChunkPos.z > lastChunkPos.z + range || plyChunkPos.z < lastChunkPos.z - range;
+        return lastChunkPos == null || !lastChunkPos.equals(Minecraft.getInstance().player.chunkPosition());
     }
 
     private static void updatePlayerPosition() {
@@ -134,8 +154,8 @@ public class Controller {
     }
 
     /**
-     * Starts a region scan thread if possible, that is if:
-     * - we actually want to draw syncRenderList
+     * Starts a region scan if possible, that is if:
+     * - we actually want to draw blocks
      * - we are not already scanning an area
      * - either the player has moved since the last call
      * - or we want to (and can) force a scan
@@ -143,20 +163,45 @@ public class Controller {
      * @param force should we force a block scan even if the player hasn't moved?
      */
     public static synchronized void requestBlockFinder(boolean force) {
-        if (isXRayActive() && (force || playerHasMoved()) && !isSearching) // world/player check done by xrayActive()
-        {
-            updatePlayerPosition(); // since we're about to run, update the last known position
-            Util.backgroundExecutor().execute(() -> {
-                isSearching = true;
-                // Scan for the blocks
-                Set<RenderBlockProps> c = RenderEnqueue.blockFinder();
-                syncRenderList.clear();
-                syncRenderList.addAll(c);
-                isSearching = false;
+        if (!isXRayActive()) // world/player check done by xrayActive()
+            return;
 
-                // Tell the render to update
-                Render.requestedRefresh = true;
-            });
+        force |= rescanRequested;
+        if (!force && !playerHasMoved())
+            return;
+
+        if (task != null && !task.isDone()) {
+            // Only one scan at a time; a forced one is remembered and runs once this one is done
+            if (force)
+                rescanRequested = true;
+            return;
         }
+
+        rescanRequested = false;
+        updatePlayerPosition(); // since we're about to run, update the last known position
+        Level level = Minecraft.getInstance().level;
+        Region region = new Region(lastChunkPos, getHalfRange(), level.getMinBuildHeight(), level.getMaxBuildHeight() - 1);
+        task = executor.submit(new RenderEnqueue(region, refreshLookup()));
+    }
+
+    /**
+     * Asks for a full rescan on the next tick. Safe from any thread, many requests before the next tick
+     * only cause a single scan.
+     */
+    public static void requestRescan() {
+        rescanRequested = true;
+    }
+
+    private static BlockLookup refreshLookup() {
+        BlockLookup current = lookup;
+        if (current.matches(blockStore.getStore()))
+            return current;
+
+        try {
+            lookup = BlockLookup.build(blockStore.getStore(), blackList);
+        } catch (ConcurrentModificationException ignored) {
+            // The GUI changed the store under us, the next request will pick it up
+        }
+        return lookup;
     }
 }

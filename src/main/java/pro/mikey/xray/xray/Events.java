@@ -1,46 +1,59 @@
 package pro.mikey.xray.xray;
 
+import net.minecraft.world.level.ChunkPos;
+import net.minecraftforge.client.event.RenderLevelLastEvent;
+import net.minecraftforge.event.level.ChunkEvent;
+import net.minecraftforge.event.level.LevelEvent;
+import pro.mikey.xray.XRay;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderLevelLastEvent;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import pro.mikey.xray.XRay;
+import pro.mikey.xray.utils.PerfStats;
 
 @Mod.EventBusSubscriber(modid = XRay.MOD_ID, value = Dist.CLIENT)
 public class Events
 {
 	@SubscribeEvent
-	public static void pickupItem( BlockEvent.BreakEvent event ) {
-		RenderEnqueue.checkBlock( event.getPos(), event.getState(), false);
+	public static void chunkLoad( ChunkEvent.Load event )
+	{
+		// Chunk data arrived for our own world (in single player the server's fires too). Block changes
+		// within loaded chunks come through ClientLevelMixin.
+		if ( event.getLevel() != null && event.getLevel().isClientSide() && Controller.isActive() ) {
+			ChunkPos pos = event.getChunk().getPos();
+			Controller.getSectionCache().markRangeDirty( pos.getMinBlockX(), event.getLevel().getMinBuildHeight(), pos.getMinBlockZ(),
+					pos.getMaxBlockX(), event.getLevel().getMaxBuildHeight() - 1, pos.getMaxBlockZ() );
+		}
 	}
 
 	@SubscribeEvent
-	public static void placeItem( BlockEvent.EntityPlaceEvent event ) {
-		RenderEnqueue.checkBlock( event.getPos(), event.getState(), true);
+	public static void worldChange( LevelEvent.Unload event ) {
+		if ( event.getLevel() != null && event.getLevel().isClientSide() )
+			Controller.getSectionCache().invalidateAll();
 	}
 
 	@SubscribeEvent
 	public static void tickEnd( TickEvent.ClientTickEvent event ) {
 		if ( event.phase == TickEvent.Phase.END && Minecraft.getInstance().player != null && Minecraft.getInstance().level != null ) {
-			Controller.requestBlockFinder( false );
+			// Rescan when we moved, or straight away when blocks or chunks around us changed
+			Controller.requestBlockFinder( Controller.getSectionCache().hasDirty() );
 		}
 	}
 
 	@SubscribeEvent
-	public static void onWorldRenderLast( RenderLevelStageEvent event ) // Called when drawing the world.
+	public static void onWorldRenderLast( RenderLevelLastEvent event ) // Called when drawing the world.
 	{
-		if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS) {
-			return;
-		}
-
 		if ( Controller.isXRayActive() && Minecraft.getInstance().player != null )
 		{
 			// this is a world pos of the player
 			Render.renderBlocks(event);
 		}
+	}
+
+	@SubscribeEvent
+	public static void onRenderTickEnd( TickEvent.RenderTickEvent event ) {
+		if ( event.phase == TickEvent.Phase.END && PerfStats.enabled() )
+			PerfStats.maybeReport();
 	}
 }
