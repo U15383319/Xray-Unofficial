@@ -45,6 +45,8 @@ public class Events {
         }
 
         if (Controller.isXRayActive() && Minecraft.getInstance().player != null) {
+            Minecraft mc = Minecraft.getInstance();
+            Target.update(mc.getCameraEntity() != null ? mc.getCameraEntity() : mc.player, event.getPartialTick());
             Render.renderBlocks(event);
         }
     }

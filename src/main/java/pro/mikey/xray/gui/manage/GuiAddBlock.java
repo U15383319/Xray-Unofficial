@@ -16,6 +16,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 import pro.mikey.xray.ClientController;
 import pro.mikey.xray.gui.GuiSelectionScreen;
 import pro.mikey.xray.gui.utils.GuiBase;
+import pro.mikey.xray.utils.BlockColorSampler;
 import pro.mikey.xray.utils.BlockData;
 import pro.mikey.xray.xray.Controller;
 
@@ -35,6 +36,7 @@ public class GuiAddBlock extends GuiBase {
     private boolean oreNameCleared = false;
 
     private final Supplier<GuiBase> previousScreenCallback;
+    private Integer autoColor;
 
     public GuiAddBlock(Block selectedBlock, Supplier<GuiBase> previousScreenCallback) {
         super(false);
@@ -80,9 +82,13 @@ public class GuiAddBlock extends GuiBase {
                 .size(72, 20)
                 .build());
 
-        addRenderableWidget(redSlider = new ForgeSlider(getWidth() / 2 - 100, getHeight() / 2 + 7, 202, 20, Component.translatable("xray.color.red"), Component.empty(), 0, 255, 0, true));
-        addRenderableWidget(greenSlider = new ForgeSlider(getWidth() / 2 - 100, getHeight() / 2 + 30, 202, 20, Component.translatable("xray.color.green"), Component.empty(), 0, 255, 165, true));
-        addRenderableWidget(blueSlider = new ForgeSlider(getWidth() / 2 - 100, getHeight() / 2 + 53,202, 20,  Component.translatable("xray.color.blue"), Component.empty(), 0, 255, 255, true));
+        // Start from a colour picked from the block's own textures, distinct from the ones already in use
+        if (autoColor == null)
+            autoColor = BlockColorSampler.pickFor(selectBlock.defaultBlockState(), null);
+
+        addRenderableWidget(redSlider = new ForgeSlider(getWidth() / 2 - 100, getHeight() / 2 + 7, 202, 20, Component.translatable("xray.color.red"), Component.empty(), 0, 255, (autoColor >> 16 & 0xff), true));
+        addRenderableWidget(greenSlider = new ForgeSlider(getWidth() / 2 - 100, getHeight() / 2 + 30, 202, 20, Component.translatable("xray.color.green"), Component.empty(), 0, 255, (autoColor >> 8 & 0xff), true));
+        addRenderableWidget(blueSlider = new ForgeSlider(getWidth() / 2 - 100, getHeight() / 2 + 53,202, 20,  Component.translatable("xray.color.blue"), Component.empty(), 0, 255, (autoColor & 0xff), true));
 
         oreName = new EditBox(getMinecraft().font, getWidth() / 2 - 100, getHeight() / 2 - 70, 202, 20, Component.empty());
         oreName.setValue(this.selectBlock.getName().getString());

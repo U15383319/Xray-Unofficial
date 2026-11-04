@@ -30,6 +30,8 @@ public class PerfStats
     private static long drawNanos, drawMaxNanos;
     private static int uploads;
     private static long uploadNanos, uploadMaxNanos;
+    private static int picks;
+    private static long pickNanos, pickMaxNanos;
 
     private static long lastReport = System.nanoTime();
 
@@ -99,6 +101,16 @@ public class PerfStats
     }
 
     /**
+     * Finding the looked-at group, once per frame on the render thread
+     */
+    public static synchronized void recordPick( long nanos )
+    {
+        picks++;
+        pickNanos += nanos;
+        pickMaxNanos = Math.max( pickMaxNanos, nanos );
+    }
+
+    /**
      * Logs and resets the counters once per interval. Call once per frame from the render thread.
      */
     public static synchronized void maybeReport()
@@ -114,13 +126,15 @@ public class PerfStats
         XRay.logger.info( String.format( Locale.ROOT,
                 "[perf] fps=%d | scans=%d concurrent max=%d avg=%.1fms max=%.1fms blocks/scan=%d hits/scan=%d alloc/scan=%.1fMB"
                         + " | builds=%d avg=%.2fms max=%.2fms vertices=%d"
-                        + " | frames=%d draw avg=%.3fms max=%.3fms | uploads=%d avg=%.2fms max=%.2fms",
+                        + " | frames=%d draw avg=%.3fms max=%.3fms | uploads=%d avg=%.2fms max=%.2fms"
+                        + " | picks=%d avg=%.3fms max=%.3fms",
                 fps(),
                 scans, maxRunning, avgMs( scanNanos, scans ), scanMaxNanos / 1e6, scans == 0 ? 0 : scanBlocks / scans,
                 scans == 0 ? 0 : scanHits / scans, scans == 0 ? 0 : scanAllocated / (double) scans / (1024 * 1024),
                 builds, avgMs( buildNanos, builds ), buildMaxNanos / 1e6, vertices,
                 frames, avgMs( drawNanos, frames ), drawMaxNanos / 1e6,
-                uploads, avgMs( uploadNanos, uploads ), uploadMaxNanos / 1e6
+                uploads, avgMs( uploadNanos, uploads ), uploadMaxNanos / 1e6,
+                picks, avgMs( pickNanos, picks ), pickMaxNanos / 1e6
         ) );
 
         scans = 0;
@@ -132,6 +146,8 @@ public class PerfStats
         drawNanos = drawMaxNanos = 0;
         uploads = 0;
         uploadNanos = uploadMaxNanos = 0;
+        picks = 0;
+        pickNanos = pickMaxNanos = 0;
     }
 
     private static int fps()

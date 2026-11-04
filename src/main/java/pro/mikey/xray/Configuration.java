@@ -16,6 +16,10 @@ public class Configuration
     public static class General {
         public final ForgeConfigSpec.BooleanValue showOverlay;
         public final ForgeConfigSpec.DoubleValue outlineThickness;
+        public final ForgeConfigSpec.BooleanValue outlineShadow;
+        public final ForgeConfigSpec.BooleanValue mergeOutlines;
+        public final ForgeConfigSpec.BooleanValue showTargetName;
+        public final ForgeConfigSpec.BooleanValue showLegend;
         public final ForgeConfigSpec.BooleanValue performanceLogging;
 
         General() {
@@ -29,6 +33,22 @@ public class Configuration
                     .comment("This allows you to set your own outline thickness, I find that 1.0 is perfect but others my",
                             "think differently. The max is 5.0")
                     .defineInRange("outlineThickness", 1.0, 1.0, 5.0);
+
+            outlineShadow = BUILDER
+                    .comment("Draws a dark edge around the outlines so they stay readable on any background")
+                    .define("outlineShadow", true);
+
+            mergeOutlines = BUILDER
+                    .comment("Touching full blocks of the same kind get one outline around them all instead of one per block")
+                    .define("mergeOutlines", true);
+
+            showTargetName = BUILDER
+                    .comment("Highlights the found blocks under your crosshair and shows their name, count and distance")
+                    .define("showTargetName", true);
+
+            showLegend = BUILDER
+                    .comment("Lists the blocks found around you, with their outline colour and how many there are")
+                    .define("showLegend", true);
 
             performanceLogging = BUILDER
                     .comment("Writes a summary of scan and render timings to the log every few seconds while XRay is active.",

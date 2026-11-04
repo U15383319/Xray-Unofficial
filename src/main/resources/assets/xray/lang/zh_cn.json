@@ -9,8 +9,12 @@
   "xray.single.close": "关闭",
   "xray.single.search": "搜索",
   "xray.single.help": "帮助",
+  "xray.single.auto_color": "自动配色",
 
   "xray.overlay": "XRay 激活",
+  "xray.legend.more": "还有 %d 种",
+  "xray.target.single": "%1$s · 距离 %2$d 格",
+  "xray.target.group": "%1$s ×%2$d · 距离 %3$d 格",
 
   "xray.color.red": "红色: ",
   "xray.color.green": "绿色: ",
