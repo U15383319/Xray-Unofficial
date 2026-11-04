@@ -16,6 +16,7 @@ public class Configuration
     public static class General {
         public final ForgeConfigSpec.BooleanValue showOverlay;
         public final ForgeConfigSpec.DoubleValue outlineThickness;
+        public final ForgeConfigSpec.BooleanValue performanceLogging;
 
         General() {
             BUILDER.push("general");
@@ -28,6 +29,11 @@ public class Configuration
                     .comment("This allows you to set your own outline thickness, I find that 1.0 is perfect but others my",
                             "think differently. The max is 5.0")
                     .defineInRange("outlineThickness", 1.0, 1.0, 5.0);
+
+            performanceLogging = BUILDER
+                    .comment("Writes a summary of scan and render timings to the log every few seconds while XRay is active.",
+                            "Only useful for debugging or comparing performance, leave it off otherwise.")
+                    .define("performanceLogging", false);
 
             BUILDER.pop();
         }

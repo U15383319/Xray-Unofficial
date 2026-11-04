@@ -44,6 +44,9 @@ public class ClientController {
 
         MinecraftForge.EVENT_BUS.addListener(Events::tickEnd);
         MinecraftForge.EVENT_BUS.addListener(Events::onWorldRenderLast);
+        MinecraftForge.EVENT_BUS.addListener(Events::onRenderTickEnd);
+        MinecraftForge.EVENT_BUS.addListener(Events::chunkLoad);
+        MinecraftForge.EVENT_BUS.addListener(Events::worldChange);
 
     }
 
