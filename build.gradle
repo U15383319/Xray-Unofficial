@@ -72,7 +72,7 @@ mixin {
 jar {
     manifest {
         attributes([
-                "Specification-Title": "Advanced XRay",
+                "Specification-Title": "Advanced XRay Prism",
                 "Specification-Vendor": "",
                 "Specification-Version": "${version}",
                 "Implementation-Title": project.name,
