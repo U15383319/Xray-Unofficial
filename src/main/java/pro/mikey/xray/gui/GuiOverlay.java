@@ -93,13 +93,12 @@ public class GuiOverlay {
      */
     private static void drawLegend(PoseStack stack, int top) {
         List<Render.LegendEntry> legend = Render.getLegend();
-        if( legend.isEmpty() )
-            return;
-
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
+        // The area first, so the counts aren't read as what's on screen
+        int rowsTop = top + ROW_HEIGHT;
         int rows = Math.min(legend.size(), LEGEND_ROWS);
-        int y = top;
+        int y = rowsTop;
         for( int i = 0; i < rows; i++ ) {
             Render.LegendEntry row = legend.get(i);
 
@@ -121,7 +120,8 @@ public class GuiOverlay {
         // All text in one draw call, after the bars and icons as those use the same shared buffer
         MultiBufferSource.BufferSource buffers = MultiBufferSource.immediate(Tesselator.getInstance().getBuilder());
         Matrix4f pose = stack.last().pose();
-        y = top;
+        font.drawInBatch(I18n.get("xray.legend.area", Controller.getScanWidth() * 16), 5, top + 2, 0xAAAAAA, true, pose, buffers, false, 0, LightTexture.FULL_BRIGHT);
+        y = rowsTop;
         for( int i = 0; i < rows; i++ ) {
             Render.LegendEntry row = legend.get(i);
             font.drawInBatch(row.entry.getEntryName() + " ×" + row.count, 21, y + 2, 0xFFFFFF, true, pose, buffers, false, 0, LightTexture.FULL_BRIGHT);

@@ -18,6 +18,8 @@ First release of Advanced XRay Prism, based on Advanced XRay 2.11.0 for Minecraf
 - Scanning runs on its own thread, and the outlines are built there and drawn from one GPU buffer
 - A changed block only rescans its section
 - Drawing many outlines is much faster: lines are no longer anti-aliased
+- The menu's distance button shows the area that is scanned (e.g. "Area: 7×7 chunks") instead of a number that didn't match it, and its tooltip says the scan covers the whole world height
+- The legend starts with the area its counts cover
 - The mod is named Advanced XRay Prism and has its own version numbers; its id is still `xray`
 
 ### Fixed
