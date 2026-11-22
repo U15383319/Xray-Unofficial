@@ -132,7 +132,7 @@ if (ENV.CURSE_DEPLOY_TOKEN) {
             releaseType = "release"
             addGameVersion "Forge"
             addGameVersion "$game_version"
-            changelog = "See [Commit history](https://github.com/MichaelHillcox/XRay-Mod/commits/main)"
+            changelog = file("./CHANGELOG.md")
             changelogType = 'markdown'
             mainArtifact(jar)
         }
