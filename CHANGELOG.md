@@ -18,6 +18,8 @@ First release of Advanced XRay Prism, based on Advanced XRay 2.7.0 for Minecraft
 - Scanning runs on its own thread, and the outlines are built there and drawn from one GPU buffer
 - A changed block only rescans its section
 - Each frame draws all outlines in one call instead of one per block
+- The menu's distance button says its unit ("Distance: 48 blocks"), and its tooltip explains the area that is scanned
+- The legend starts with the area its counts cover, including the height range
 - The mod is named Advanced XRay Prism and has its own version numbers; its id is still `xray`
 
 ### Fixed

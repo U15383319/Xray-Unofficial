@@ -4,6 +4,7 @@ import com.mojang.blaze3d.matrix.MatrixStack;
 import com.mojang.blaze3d.systems.RenderSystem;
 import pro.mikey.xray.Configuration;
 import pro.mikey.xray.XRay;
+import pro.mikey.xray.utils.Region;
 import pro.mikey.xray.xray.Controller;
 import pro.mikey.xray.xray.Render;
 import pro.mikey.xray.xray.Target;
@@ -89,13 +90,16 @@ public class GuiOverlay {
      */
     private static void drawLegend(MatrixStack stack, int top) {
         List<Render.LegendEntry> legend = Render.getLegend();
-        if( legend.isEmpty() )
-            return;
-
         Minecraft mc = Minecraft.getInstance();
         FontRenderer font = mc.fontRenderer;
+
+        // The area of the last scan first, so the counts aren't read as what's on screen
+        Region area = Controller.getScanArea();
+        if( area != null )
+            font.drawStringWithShadow(stack, I18n.format("xray.legend.area", area.maxX - area.minX + 1, area.minY, area.maxY), 5, top + 2, 0xAAAAAA);
+
         int rows = Math.min(legend.size(), LEGEND_ROWS);
-        int y = top;
+        int y = top + ROW_HEIGHT;
         for( int i = 0; i < rows; i++ ) {
             Render.LegendEntry row = legend.get(i);
 

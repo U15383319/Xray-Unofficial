@@ -41,6 +41,15 @@ In the menu, add a block from your hand, the block you're looking at, or a searc
 
 The settings (overlay, legend, target name, merged outlines, outline edge and thickness) are in `config/xray-client.toml`, or `config/advanced_xray.cfg` on 1.12.2. Each branch's [`publish/description.md`](publish/description.md) lists them.
 
+## Scan area
+
+X-ray scans an area around you, and the legend counts every block found in it, including blocks far below you or behind you that aren't on your screen. The first line of the legend and the menu's distance button show the current area. How the area is measured depends on the version:
+
+| Version | Distance setting | Horizontal area | Height |
+|---|---|---|---|
+| 1.18.2, 1.19.2, 1.20.1 | 1×1 to 15×15 chunks | Whole chunks around the chunk you're in, 16 to 240 blocks across | The whole world |
+| 1.12.2, 1.16.5 | 8 to 256 blocks to each side | A square around you, e.g. 97×97 blocks at 48 | From 92 blocks below you to 32 above |
+
 ## Building
 
 Check out the branch of the version you want and run `./gradlew build`; the jar ends up in `build/libs`.

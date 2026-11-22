@@ -31,6 +31,8 @@ public class Controller
 	}};
 
 	private static Vector3i lastPlayerPos = null;
+	// The area the last scan covered, shown above the legend
+	private static volatile Region scanArea = null;
 
 	/**
      * Global blockStore used for:
@@ -109,6 +111,8 @@ public class Controller
 
 	public static int getRadius() { return distanceList[Configuration.store.radius.get()]; }
 
+	public static Region getScanArea() { return scanArea; }
+
 	public static void incrementCurrentDist()
 	{
 		if ( Configuration.store.radius.get() < distanceList.length - 1 )
@@ -174,6 +178,7 @@ public class Controller
 		rescanRequested = false;
 		updatePlayerPosition(); // since we're about to run, update the last known position
 		Region region = new Region( lastPlayerPos, getRadius() ); // the region to scan for syncRenderList
+		scanArea = region;
 		task = executor.submit( new RenderEnqueue(region, refreshLookup()) );
 	}
 

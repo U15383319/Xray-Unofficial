@@ -13,6 +13,7 @@
 
   "xray.overlay": "XRay Active",
   "xray.legend.more": "+%d more",
+  "xray.legend.area": "Area: %1$s×%1$s blocks · y %2$s to %3$s",
   "xray.target.single": "%1$s · %2$d blocks away",
   "xray.target.group": "%1$s ×%2$d · %3$d blocks away",
 
@@ -24,7 +25,7 @@
   "xray.input.add": "Add Block",
   "xray.input.add_hand": "Add Block in hand",
   "xray.input.add_look": "Add Looking at",
-  "xray.input.distance": "Distance: %s",
+  "xray.input.distance": "Distance: %s blocks",
   "xray.input.show-lava": "Show Lava: %s",
   "xray.input.toggle_oredict": "Use Dictionary",
 
@@ -52,12 +53,12 @@
   "xray.tooltips.add_block_in_hand": "Automatically selects the block you've\ngot in your hand to add to the list.",
   "xray.tooltips.add_block_looking_at": "Automatically selects the block you're\nlooking at to add to the list.",
   "xray.tooltips.show_lava": "Displays lava in RED like a normal block.\nWatch out! It's hot.",
-  "xray.tooltips.distance": "Warning: Lag if you go over 128.",
+  "xray.tooltips.distance": "Scans this many blocks to each side of you, from 92 blocks below you to 32 above.\nWarning: Lag if you go over 128.",
   "xray.tooltips.edit1": "Click to enable / disable",
   "xray.tooltips.edit2": "Hold shift and click to edit.",
 
   "xray.message.help.gui": "To edit a block simply shift click on the block you wish to edit.\nIf you want to enable / disable a block then click on a block\n and it'll toggle on and off.",
-  "xray.message.help.warning": "As a warning, using any distance over 64 will cause FPS drops due\nto the vast amount of blocks that we have to scan. (It's like 256^3)",
+  "xray.message.help.warning": "The distance is how far the scan reaches to each side of you; in height it always\ncovers from 92 blocks below you to 32 above. Distances over 64 can lower FPS.",
 
   "xray.config.toggle": "Toggle XRay",
   "xray.config.open": "Open XRay Menu",
