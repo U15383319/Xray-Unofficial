@@ -4,7 +4,9 @@
 // If you wish to use the default helper methods, uncomment the line below
 // apply from: 'gradle/scripts/helpers.gradle'
 
-// Keep the historical artifact name (advanced-xray-<version>.jar)
+// Same jar name as the other versions' branches: advanced-xray-forge-1.12.2-<mod version>-build.<CI run>.jar.
+// Only the file name; the version shown in game stays mod_version (mcmod.info, Tags).
 base {
-    archivesName.set('advanced-xray')
+    archivesName.set('advanced-xray-forge')
 }
+version = "1.12.2-${project.property('mod_version')}-build.${System.getenv('GITHUB_RUN_NUMBER') ?: 9999}"
