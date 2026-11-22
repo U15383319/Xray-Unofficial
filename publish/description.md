@@ -37,6 +37,12 @@ Advanced XRay Prism is a modified version of [Advanced XRay](https://github.com/
 
 Both keys can be changed in *Options → Controls*.
 
+## Scan area
+
+X-ray looks at a box around you. The **Distance** set in the menu is how far it reaches to each side, 8 to 256 blocks, and in height it always covers from 92 blocks below you to 32 above (within y 0 to 255). The first line of the legend shows the current area, e.g. "Area: 97×97 blocks · y 0 to 109".
+
+The legend counts every block found in that box, including ones far below you or behind you, so it can count blocks that aren't on your screen. Look down or turn around to see their outlines.
+
 ## Settings
 
 In `config/advanced_xray.cfg`:

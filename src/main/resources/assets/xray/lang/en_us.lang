@@ -16,6 +16,7 @@ xray.single.auto_color=Auto colour
 
 xray.overlay=XRay Active
 xray.legend.more=+%d more
+xray.legend.area=Area: %1$s×%1$s blocks · y %2$s to %3$s
 xray.target.single=%1$s · %2$d blocks away
 xray.target.group=%1$s ×%2$d · %3$d blocks away
 
@@ -27,7 +28,7 @@ xray.input.gui=GUI Name
 xray.input.add=Add Block
 xray.input.add_hand=Add Block in hand
 xray.input.add_look=Add Looking at
-xray.input.distance=Distance
+xray.input.distance=Distance: %s blocks
 xray.input.toggle_oredict=Use Dictionary
 
 xray.title.config=Configure Block
@@ -52,7 +53,7 @@ xray.message.state_warning=Warning, this will limit you to default\nblocks. Use 
 
 xray.message.help.state=Due to a limitation in how 1.12 states work with block variants the\nsimplest way for us to handle them is to provide 2 ways of adding\nnew blocks. You can add a `default` block by using 'Add Block' which will\nadd the basic version of that black or you can use 'Add Looking at'\nwhich will get the block from the world making it that absolute block.\nThis is the most ideal when needing a specific block.
 xray.message.help.gui=To edit a block simply double click on the block you wish to edit.\nIf you want to enable / disable a block then shift click on a block.
-xray.message.help.warning=As a warning, using any distance over 64 will cause FPS drops due\nto the vast amount of blocks that we have to scan. (It's like 256^3)
+xray.message.help.warning=The distance is how far the scan reaches to each side of you; in height it always\ncovers from 92 blocks below you to 32 above. Distances over 64 can lower FPS.
 
 xray.config.toggle=Toggle XRay
 xray.config.open=Open XRay Menu

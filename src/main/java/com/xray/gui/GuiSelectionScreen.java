@@ -70,7 +70,7 @@ public class GuiSelectionScreen extends GuiBase
 		this.buttonList.add( new GuiButton(BUTTON_ADD_HAND, width / 2 + 79, height / 2 - 38, 120, 20, I18n.format("xray.input.add_hand") ) );
 		this.buttonList.add( new GuiButton(BUTTON_ADD_LOOK, width / 2 + 79, height / 2 - 16, 120, 20, I18n.format("xray.input.add_look") ) );
 
-		this.buttonList.add( distButtons = new GuiButton(BUTTON_RADIUS, (width / 2) + 79, height / 2 + 36, 120, 20, I18n.format("xray.input.distance")+": "+ Controller.getRadius()) );
+		this.buttonList.add( distButtons = new GuiButton(BUTTON_RADIUS, (width / 2) + 79, height / 2 + 36, 120, 20, I18n.format("xray.input.distance", Controller.getRadius())) );
 		this.buttonList.add( new GuiButton(BUTTON_HELP, width / 2 + 79, height / 2 + 58, 60, 20, I18n.format("xray.single.help") ) );
 		this.buttonList.add( new GuiButton(BUTTON_CLOSE, (width / 2 + 79) + 62, height / 2 + 58, 59, 20, I18n.format("xray.single.close") ) );
     }
@@ -185,7 +185,7 @@ public class GuiSelectionScreen extends GuiBase
 			if( distButtons.mousePressed(this.mc, x, y) )
 			{
 				Controller.decrementCurrentDist();
-				distButtons.displayString = I18n.format("xray.input.distance")+": "+ Controller.getRadius();
+				distButtons.displayString = I18n.format("xray.input.distance", Controller.getRadius());
 			}
 		}
 	}

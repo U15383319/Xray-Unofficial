@@ -33,6 +33,8 @@ public class Controller
 	}};
 
 	private static Vec3i lastPlayerPos = null;
+	// The area the last scan covered, shown above the legend
+	private static volatile WorldRegion scanArea = null;
 
 	/**
      * Global blockStore used for:
@@ -109,6 +111,8 @@ public class Controller
 
 	public static int getRadius() { return distanceList[Configuration.radius]; }
 
+	public static WorldRegion getScanArea() { return scanArea; }
+
 	public static void incrementCurrentDist()
 	{
 		if ( Configuration.radius < distanceList.length - 1 )
@@ -159,6 +163,7 @@ public class Controller
 		{
 			updatePlayerPosition(); // since we're about to run, update the last known position
 			WorldRegion region = new WorldRegion( lastPlayerPos, getRadius() ); // the region to scan for ores
+			scanArea = region;
 			task = executor.submit( new RenderEnqueue(region, refreshLookup()) );
 		}
 	}

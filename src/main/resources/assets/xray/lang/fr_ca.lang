@@ -15,7 +15,7 @@ xray.color.blue=Bleu
 
 xray.input.gui=Nom GUI
 xray.input.add=Ajouter un minerai
-xray.input.distance=Distance
+xray.input.distance=Distance : %s blocs
 xray.input.toggle_oredict=Substitutions
 
 xray.title.config=Configurer le bloc
@@ -32,5 +32,6 @@ xray.message.config_missing=Le fichier de configuration est introuvable. Créati
 xray.config.toggle=Activer XRay
 xray.config.open=Ouvrir le menu de XRay
 xray.legend.more=+%d de plus
+xray.legend.area=Zone : %1$s×%1$s blocs · y %2$s à %3$s
 xray.target.single=%1$s · à %2$d blocs
 xray.target.group=%1$s ×%2$d · à %3$d blocs

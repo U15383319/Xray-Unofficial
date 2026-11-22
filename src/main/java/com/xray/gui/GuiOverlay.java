@@ -5,6 +5,7 @@ import com.xray.Configuration;
 import com.xray.XRay;
 import com.xray.reference.Reference;
 import com.xray.utils.OutlineColor;
+import com.xray.utils.WorldRegion;
 import com.xray.xray.Render;
 import com.xray.xray.Target;
 import net.minecraft.client.gui.FontRenderer;
@@ -87,12 +88,15 @@ public class GuiOverlay {
      */
     private static void drawLegend(int top) {
         List<Render.LegendEntry> legend = Render.getLegend();
-        if( legend.isEmpty() )
-            return;
-
         FontRenderer font = XRay.mc.fontRenderer;
+
+        // The area of the last scan first, so the counts aren't read as what's on screen
+        WorldRegion area = Controller.getScanArea();
+        if( area != null )
+            font.drawStringWithShadow(I18n.format("xray.legend.area", area.maxX - area.minX + 1, area.minY, area.maxY), 5, top + 2, 0xAAAAAA);
+
         int rows = Math.min(legend.size(), LEGEND_ROWS);
-        int y = top;
+        int y = top + ROW_HEIGHT;
         for( int i = 0; i < rows; i++ ) {
             Render.LegendEntry row = legend.get(i);
             OutlineColor color = row.entry.getColor();
