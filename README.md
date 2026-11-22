@@ -1,56 +1,64 @@
-![XRay Logo](http://i.imgur.com/002LJvM.jpg)
-# XRay Mod - [![Forge Downloads](http://cf.way2muchnoise.eu/advanced-xray.svg)](https://mods.curse.com/mc-mods/minecraft/256256-advanced-xray) [![Forge Available For](http://cf.way2muchnoise.eu/versions/advanced-xray.svg)](https://mods.curse.com/mc-mods/minecraft/256256-advanced-xray)
-Minecraft Forge based XRay mod designed to aid players who don't like the ore searching process.
+![Advanced XRay Prism](publish/logo.png)
 
-### Help wanted
-I'm extreamly busy as of late, because of this I'd like to attempt to find someone willing to help maintain this project as it's a passions project for me and would hate to see it go downhill. Please contact me at hello.michaelhillcox@gmail.com, on Discord: MiKeY#3704 or anything from https://mikey.pro if you're intrested in helping out :D
+# Advanced XRay Prism
 
-### Feature:
-- Built using Forge!
-- Simple and Clean UI For Adding, Deleting and Editing the blocks you want to see
-    - Full RGB Colour selector
-    - Searchable List to find Blocks
-    - Add Blocks from your hand
-    - Add Blocks you're looking at! 
-    - Rightclick Editing with support for custom Meta Data
-- Ore Dictionary Support
-    - Partial! Requires more work but it can do some mods ores. 
-    - Looks for help with this feature
+A client-side X-ray mod for Forge: pick the blocks you want to find and see them outlined through walls, each in its own colour.
 
-### How to use:
-#### Using XRay
-- Press `[Default] Backslash` to toggle Xray on and off
-- Press `[Default] Z` to open the in-game GUI
-#### Adding Ores
-- Open the GUI Editor pressing `[Default] Z`
-- Select the method you'd like to use to add a block, either From hand, What you can see, or By searching a list
-- Modify the Name, Color, and anything else you'd like to change
-- Click add and Enable the Block
-#### Editing Ores
-- Right click on any item in the GUI and edit as needed
-- Click save and the changed will be applied
+Advanced XRay Prism is a modified version of [Advanced XRay](https://github.com/AdvancedXRay/XRay-Mod) by the AdvancedXRay Team. It keeps the original's menu, block list and keybinds, and reworks how blocks are found and shown. It is not an official release.
 
-### Previews:
-The [Imgur Album](http://imgur.com/a/23dX5)
-![XRAY](http://i.imgur.com/N3KOEaE.png)
+## What's different
 
-### Supports
+- **Colours that tell blocks apart.** A block you add starts with a colour picked from its own textures, distinct from the colours you already use; the edit screen has an **Auto colour** button. A legend lists the blocks found around you with their colour, icon and count.
+- **Outlines that fit.** Outlines follow each block's real shape (chests, slabs, torches), touching blocks of the same kind share one outline, and a dark edge keeps them readable on any background.
+- **Know what you're looking at.** The found blocks under your crosshair are highlighted, even through walls, and named with their count and distance, e.g. *Diamond Ore ×8 · 9 blocks away*.
+- **Fast.** Found blocks are remembered per 16×16×16 section, so standing still scans nothing and moving only scans the new area. Scanning runs on its own thread, outlines are drawn from one GPU buffer, and changed blocks are picked up straight away, also in multiplayer.
+- **Works with shaders.** Outlines are drawn after the rest of the world, so shader packs don't cover or recolour them.
 
-|Minecraft Version   | Mod Version | Forge Version | Branch | Author
-|---|---|---|---|---
-|1.12.2 | [1.5.0](https://github.com/MichaelHillcox/XRay-Mod/releases/tag/1.12.2-v1.5.0) | 14.23.0.2491 | [/master](https://github.com/MichaelHillcox/XRay-Mod/tree/master) | [Michael Hillcox](https://github.com/MichaelHillcox)
-|1.12.1 | [1.3.4](https://github.com/MichaelHillcox/XRay-Mod/releases/tag/1.12.1-v1.3.4) | 14.22.1.2478 | [/1.12.1](https://github.com/MichaelHillcox/XRay-Mod/tree/1.12.1) | [Michael Hillcox](https://github.com/MichaelHillcox)
-|1.12 | [1.3.3](https://github.com/MichaelHillcox/XRay-Mod/releases/tag/1.12-v1.3.3) | 14.21.0.2334 | [/1.12.x](https://github.com/MichaelHillcox/XRay-Mod/tree/1.12.x) | [Michael Hillcox](https://github.com/MichaelHillcox)
-|1.11.2 | [1.3.3 *limited support*](https://github.com/MichaelHillcox/XRay-Mod/releases/tag/1.11.2-v1.3.3) | 13.20.0.2224 | [/1.11.x](https://github.com/MichaelHillcox/XRay-Mod/tree/1.11.x) | [Michael Hillcox](https://github.com/MichaelHillcox)
-|1.10.2 | [1.3.1 *limited support*](https://github.com/MichaelHillcox/XRay-Mod/releases/tag/1.10.2-v1.3.1) | 12.18.3.2185 | [/1.10.x](https://github.com/MichaelHillcox/XRay-Mod/tree/1.10.x) | [Michael Hillcox](https://github.com/MichaelHillcox)
-|1.9.4 | [1.0.9 - *Discontinued*](https://github.com/MichaelHillcox/XRay-Mod/releases/tag/1.9.4-v1.0.9) | 12.17.0.2051 | [/1.9.4](https://github.com/MichaelHillcox/XRay-Mod/tree/1.9.4) | [BondarenkoArtur](https://github.com/BondarenkoArtur) & [Michael Hillcox](https://github.com/MichaelHillcox)
-|1.8.9 | [1.1.0 - *Discontinued*](https://github.com/MichaelHillcox/XRay-Mod/releases/tag/1.8.9-v1.1.0) | 11.15.1.1722 | [/1.8.x](https://github.com/MichaelHillcox/XRay-Mod/tree/1.8.x) | [Michael Hillcox](https://github.com/MichaelHillcox) With help from  [BondarenkoArtur](https://github.com/BondarenkoArtur)
-|1.7.10 | [1.0.1.75 - *Discontinued*](https://github.com/MichaelHillcox/XRay-Mod/releases/tag/1.0.1.75) | 10.13.2.1291 | [/1.7.10](https://github.com/MichaelHillcox/XRay-Mod/tree/1.7.10) | [mcd1992](https://github.com/mcd1992) ([mcd1992 / GitLab](https://gitlab.com/mcd1992)) & [Michael Hillcox](https://github.com/MichaelHillcox)
-|1.6.4 | 1.0.0 - *Discontinued* | 9.11.1.953 |  [/1.6.4](https://github.com/MichaelHillcox/XRay-Mod/tree/1.6.4) | [mcd1992](https://github.com/mcd1992) ([mcd1992 / GitLab](https://gitlab.com/mcd1992))
+## Versions
 
-- Discontinued
-    - This means the mod will no longer be supported unless a very large bug is reported.
-- Limited support
-    - This means the mod will only receive bug fixes when ones are listed. I will no longer be back porting feature changes unless I get bored
+Each Minecraft version lives on its own branch. `main` follows the newest one.
 
-> A big thanks CJB for his rendering system.
+| Minecraft | Forge | Branch | Prism | Shaders tested with |
+|---|---|---|---|---|
+| 1.20.1 | 47 or newer | [`1.20.1-forge`](https://github.com/U15383319/Xray-Unofficial/tree/1.20.1-forge) | 1.0.0 | Embeddium, Oculus |
+| 1.19.2 | 43 or newer | [`1.19.2-forge`](https://github.com/U15383319/Xray-Unofficial/tree/1.19.2-forge) | 1.0.0 | Rubidium, Oculus |
+| 1.18.2 | 40 or newer | [`1.18.2-forge`](https://github.com/U15383319/Xray-Unofficial/tree/1.18.2-forge) | 1.0.0 | – |
+| 1.16.5 | 36 or newer | [`1.16.5-forge`](https://github.com/U15383319/Xray-Unofficial/tree/1.16.5-forge) | 1.0.0 | Rubidium, Oculus |
+| 1.12.2 | 14.23.5 | [`1.12.2-forge`](https://github.com/U15383319/Xray-Unofficial/tree/1.12.2-forge) | 1.0.0 | OptiFine |
+
+The mod is client only: it isn't needed on servers. Its id is still `xray`, so it can't be installed next to the original Advanced XRay.
+
+## How to use
+
+| Key | Action |
+|---|---|
+| `G` (`Z` on 1.12.2) | Open the menu |
+| `\` | Turn X-ray on or off |
+
+Both keys can be changed in *Options → Controls*.
+
+In the menu, add a block from your hand, the block you're looking at, or a searchable list. It gets an automatic colour you can keep or change; click a block in the list to turn it on or off, and shift-click it to change its name or colour.
+
+The settings (overlay, legend, target name, merged outlines, outline edge and thickness) are in `config/xray-client.toml`, or `config/advanced_xray.cfg` on 1.12.2. Each branch's [`publish/description.md`](publish/description.md) lists them.
+
+## Building
+
+Check out the branch of the version you want and run `./gradlew build`; the jar ends up in `build/libs`.
+
+| Branch | JDK to run Gradle | The mod targets |
+|---|---|---|
+| `1.20.1-forge`, `1.19.2-forge`, `1.18.2-forge` | 17 | Java 17 |
+| `1.16.5-forge` | 17 (with a Java 11 toolchain) | Java 8 |
+| `1.12.2-forge` | 25 | Java 8 |
+
+## Fair play
+
+X-ray gives you an advantage other players don't have. Only use it where it's allowed: in single player, or on servers whose rules permit it.
+
+## Credits and license
+
+Advanced XRay Prism is based on [Advanced XRay](https://github.com/AdvancedXRay/XRay-Mod) by the AdvancedXRay Team (Michael Hillcox / ErrorMikey and contributors). It was modified by Gvxwsur in 2026; the commit history of each branch shows every change made to the original.
+
+Like the original, it is free software under the [GNU General Public License v3.0](LICENSE).
+
+Please report problems with Prism here, not to the original authors.
