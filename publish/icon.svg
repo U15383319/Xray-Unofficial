@@ -1,11 +1,14 @@
 <svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
-<!-- The badge mark of logo.svg on its own: a white beam enters the prism and leaves split into the logo's colours -->
-<rect width="512" height="512" rx="96" fill="#26303D"/>
-<line x1="44" y1="318" x2="200" y2="276" stroke="#FAF4F3" stroke-width="18" stroke-linecap="round"/>
-<line x1="262" y1="268" x2="460" y2="166" stroke="#F04D4E" stroke-width="18" stroke-linecap="round"/>
-<line x1="266" y1="276" x2="466" y2="224" stroke="#F2994A" stroke-width="18" stroke-linecap="round"/>
-<line x1="270" y1="284" x2="468" y2="282" stroke="#4DF0A2" stroke-width="18" stroke-linecap="round"/>
-<line x1="274" y1="292" x2="466" y2="340" stroke="#4A8FE7" stroke-width="18" stroke-linecap="round"/>
-<line x1="278" y1="300" x2="460" y2="398" stroke="#935FA9" stroke-width="18" stroke-linecap="round"/>
-<path d="M256 112 L362 396 L150 396 Z" fill="#26303D" stroke="#FAF4F3" stroke-width="20" stroke-linejoin="round"/>
+<!-- Square project icon: ores seen through a block, in the logo's spectrum colours; edges behind the block are dashed -->
+<rect width="512" height="512" fill="#26303D"/>
+<path d="M184.3 382.8L246.5 365.8 M246.5 365.8L288.4 391.1 M246.5 365.8L246.5 297.3" stroke="#F04D4E" stroke-opacity="0.45" stroke-width="5.4" stroke-dasharray="13 13" stroke-linecap="round"/>
+<path d="M184.3 382.8L226.2 408.1 M184.3 382.8L184.3 314.3 M226.2 408.1L226.2 339.6 M226.2 408.1L288.4 391.1 M184.3 314.3L226.2 339.6 M184.3 314.3L246.5 297.3 M226.2 339.6L288.4 322.6 M288.4 391.1L288.4 322.6 M246.5 297.3L288.4 322.6" stroke="#F04D4E" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M290.7 351.5L352.9 334.5 M352.9 334.5L394.8 359.8 M352.9 334.5L352.9 266.0" stroke="#F2994A" stroke-opacity="0.45" stroke-width="5.4" stroke-dasharray="13 13" stroke-linecap="round"/>
+<path d="M290.7 351.5L332.6 376.8 M290.7 351.5L290.7 283.0 M332.6 376.8L332.6 308.3 M332.6 376.8L394.8 359.8 M290.7 283.0L332.6 308.3 M290.7 283.0L352.9 266.0 M332.6 308.3L394.8 291.2 M394.8 359.8L394.8 291.2 M352.9 266.0L394.8 291.2" stroke="#F2994A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M216.7 200.9L278.8 183.8 M278.8 183.8L320.8 209.1 M278.8 183.8L278.8 115.3" stroke="#3CC98A" stroke-opacity="0.45" stroke-width="5.4" stroke-dasharray="13 13" stroke-linecap="round"/>
+<path d="M216.7 200.9L258.6 226.2 M216.7 200.9L216.7 132.4 M258.6 226.2L258.6 157.7 M258.6 226.2L320.8 209.1 M216.7 132.4L258.6 157.7 M216.7 132.4L278.8 115.3 M258.6 157.7L320.8 140.6 M320.8 209.1L320.8 140.6 M278.8 115.3L320.8 140.6" stroke="#3CC98A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M124.1 228.7L186.3 211.7 M186.3 211.7L228.2 237.0 M186.3 211.7L186.3 143.2" stroke="#935FA9" stroke-opacity="0.45" stroke-width="5.4" stroke-dasharray="13 13" stroke-linecap="round"/>
+<path d="M124.1 228.7L166.1 254.0 M124.1 228.7L124.1 160.2 M166.1 254.0L166.1 185.5 M166.1 254.0L228.2 237.0 M124.1 160.2L166.1 185.5 M124.1 160.2L186.3 143.2 M166.1 185.5L228.2 168.5 M228.2 237.0L228.2 168.5 M186.3 143.2L228.2 168.5" stroke="#935FA9" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M82.5 362.5L289.7 305.6 M289.7 305.6L429.5 389.9 M289.7 305.6L289.7 77.2" stroke="#FAF4F3" stroke-opacity="0.45" stroke-width="6.6" stroke-dasharray="15 15" stroke-linecap="round"/>
+<path d="M82.5 362.5L222.3 446.8 M82.5 362.5L82.5 134.1 M222.3 446.8L222.3 218.4 M222.3 446.8L429.5 389.9 M82.5 134.1L222.3 218.4 M82.5 134.1L289.7 77.2 M222.3 218.4L429.5 161.5 M429.5 389.9L429.5 161.5 M289.7 77.2L429.5 161.5" stroke="#FAF4F3" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
