@@ -87,16 +87,16 @@ public class GuiOverlay {
     }
 
     /**
-     * One row per block found around the player: outline colour, icon, name and count, most found first
+     * The scanned area, then one row per block found in it: outline colour, icon, name and count, most found
+     * first. The area line is there so the counts aren't read as what's on screen.
      */
     private static void drawLegend(GuiGraphics guiGraphics, int top) {
         List<Render.LegendEntry> legend = Render.getLegend();
-        if (legend.isEmpty())
-            return;
-
         Font font = Minecraft.getInstance().font;
+        String area = I18n.get("xray.legend.area", Controller.getScanWidth() * 16);
+        int rowsTop = top + ROW_HEIGHT;
         int rows = Math.min(legend.size(), LEGEND_ROWS);
-        int y = top;
+        int y = rowsTop;
         for (int i = 0; i < rows; i++) {
             Render.LegendEntry row = legend.get(i);
 
@@ -112,9 +112,9 @@ public class GuiOverlay {
         }
 
         // All text in one draw call (GuiGraphics otherwise flushes after every string)
-        int textTop = top;
         guiGraphics.drawManaged(() -> {
-            int textY = textTop;
+            guiGraphics.drawString(font, area, 5, top + 2, 0xAAAAAA);
+            int textY = rowsTop;
             for (int i = 0; i < rows; i++) {
                 Render.LegendEntry row = legend.get(i);
                 guiGraphics.drawString(font, row.entry.getEntryName() + " ×" + row.count, 21, textY + 2, 0xFFFFFF);

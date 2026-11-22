@@ -32,10 +32,16 @@ Advanced XRay Prism is a modified version of [Advanced XRay](https://github.com/
 
 | Key | Action |
 |---|---|
-| `G` | Open the menu: add blocks, edit their colours, set the scan distance, show lava |
+| `G` | Open the menu: add blocks, edit their colours, set the scan area, show lava |
 | `\` | Turn X-ray on or off |
 
 Both keys can be changed in *Options → Controls → Key Binds*.
+
+## Scan area
+
+X-ray looks at a square of whole chunks around the chunk you're in, over the whole height of the world. The **Area** button in the menu sets its size, from 1×1 to 15×15 chunks (16 to 240 blocks across), and the first line of the legend shows the current area.
+
+The legend counts every block found in that area, including ones far below you or behind you, so it can count blocks that aren't on your screen. Look down or turn around to see their outlines.
 
 ## Settings
 

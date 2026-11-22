@@ -13,6 +13,7 @@
 
   "xray.overlay": "XRay 激活",
   "xray.legend.more": "还有 %d 种",
+  "xray.legend.area": "范围: %1$s×%1$s 格 · 全部高度",
   "xray.target.single": "%1$s · 距离 %2$d 格",
   "xray.target.group": "%1$s ×%2$d · 距离 %3$d 格",
 
@@ -24,7 +25,7 @@
   "xray.input.add": "添加方块",
   "xray.input.add_hand": "添加手持方块",
   "xray.input.add_look": "添加目视方块",
-  "xray.input.distance": "距离: %s",
+  "xray.input.distance": "范围: %1$s×%1$s 区块",
   "xray.input.show-lava": "显示熔岩: %s",
   "xray.input.toggle_oredict": "使用矿物词典",
 
@@ -52,12 +53,12 @@
   "xray.tooltips.add_block_in_hand": "自动选择您手中的方块\n将其添加到列表中.",
   "xray.tooltips.add_block_looking_at": "自动选择你目视的方块\n将其添加到列表中.",
   "xray.tooltips.show_lava": "就像普通方块一样用红色显示岩浆.\n小心! 它很烫.",
-  "xray.tooltips.distance": "警告: 较大的半径将在更新时延迟一秒钟.",
+  "xray.tooltips.distance": "扫描你周围的整个区块, 覆盖整个世界高度.\n警告: 较大的半径将在更新时延迟一秒钟.",
   "xray.tooltips.edit1": "点击切换启用/禁用",
   "xray.tooltips.edit2": "按住 Shift 并单击以编辑.",
 
   "xray.message.help.gui": "要编辑方块,只需按住Shift键单击要编辑的块即可.\n如果要启用/禁用方块,请单击方块\n它将打开或关闭.",
-  "xray.message.help.warning": "警告,使用超过64的任何距离都会导致帧率下降\n因为我们必须扫描大量的方块. (比如256^3)",
+  "xray.message.help.warning": "警告, 范围越大需要扫描的方块越多 (每个区块的整个世界高度),\n更新时可能导致帧率下降.",
 
   "xray.config.toggle": "切换 XRay 状态",
   "xray.config.open": "打开 XRay 菜单",
