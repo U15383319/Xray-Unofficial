@@ -137,9 +137,9 @@ public class GuiSelectionScreen extends GuiBase {
             button.setMessage(Component.translatable("xray.input.show-lava", Controller.isLavaActive()));
         }));
 
-        addRenderableWidget(distButtons = new SupportButtonInner((getWidth() / 2) + 79, getHeight() / 2 + 36, 120, 20, I18n.get("xray.input.distance", Controller.getVisualRadius()), "xray.tooltips.distance", button -> {
+        addRenderableWidget(distButtons = new SupportButtonInner((getWidth() / 2) + 79, getHeight() / 2 + 36, 120, 20, I18n.get("xray.input.distance", Controller.getScanWidth()), "xray.tooltips.distance", button -> {
             Controller.incrementCurrentDist();
-            button.setMessage(Component.translatable("xray.input.distance", Controller.getVisualRadius()));
+            button.setMessage(Component.translatable("xray.input.distance", Controller.getScanWidth()));
         }));
         addRenderableWidget(new Button(getWidth() / 2 + 79, getHeight() / 2 + 58, 60, 20, Component.translatable("xray.single.help"), button -> {
             getMinecraft().player.closeContainer();
@@ -198,7 +198,7 @@ public class GuiSelectionScreen extends GuiBase {
 
         if (mouse == 1 && distButtons.isMouseOver(x, y)) {
             Controller.decrementCurrentDist();
-            distButtons.setMessage(Component.translatable("xray.input.distance", Controller.getVisualRadius()));
+            distButtons.setMessage(Component.translatable("xray.input.distance", Controller.getScanWidth()));
             distButtons.playDownSound(Minecraft.getInstance().getSoundManager());
         }
 

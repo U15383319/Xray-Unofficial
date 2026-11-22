@@ -115,8 +115,11 @@ public class Controller {
         return Math.max(0, getRadius() / 2);
     }
 
-    public static int getVisualRadius() {
-        return Math.max(1, getRadius());
+    /**
+     * How many chunks wide the scanned square is; it covers the whole world height
+     */
+    public static int getScanWidth() {
+        return getHalfRange() * 2 + 1;
     }
 
     public static void incrementCurrentDist() {
