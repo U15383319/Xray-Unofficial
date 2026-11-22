@@ -1,13 +1,15 @@
 modLoader="javafml" #mandatory
 loaderVersion="[36,)" #mandatory
-credits="Michael Hillox" #optional
-authors="Michael Hillcox" #optional
 license="GNU GPL v3.0 (https://github.com/MichaelHillcox/XRay-Mod/blob/master/LICENSE)"
 [[mods]]
     modId="xray"
     version="${file.jarVersion}"
-    displayName="Advanced XRay"
-    description="An advanced XRay mod for Minecraft."
+    displayName="Advanced XRay Prism"
+    authors="Michael Hillcox, Gvxwsur" #optional
+    credits="Michael Hillcox" #optional
+    description='''An advanced XRay mod for Minecraft.
+
+A modified version of Advanced XRay by the AdvancedXRay Team (https://github.com/AdvancedXRay/XRay-Mod), changed by Gvxwsur in 2026.'''
 
 [[dependencies.xray]]
     modId="forge"
