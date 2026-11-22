@@ -36,7 +36,6 @@ import java.util.List;
 		modid= Reference.MOD_ID,
 		name= Reference.MOD_NAME,
 		version=Reference.MOD_VERSION,
-		updateJSON= Reference.UPDATE_JSON,
 
 		clientSideOnly = true
 )
