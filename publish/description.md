@@ -50,6 +50,8 @@ In `config/xray-client.toml` (or a config menu mod):
 | Setting | Default | What it does |
 |---|---|---|
 | `showOverlay` | on | The "XRay Active" indicator |
+| `hudCorner` | TOP_LEFT | Top corner for the indicator and the legend: `TOP_LEFT` or `TOP_RIGHT` |
+| `hudOffsetRows` | 0 | Empty lines above the indicator and the legend, e.g. to make room for a minimap |
 | `showLegend` | on | The list of found blocks |
 | `showTargetName` | on | The highlight and name of the blocks under the crosshair |
 | `mergeOutlines` | on | One outline around touching blocks of the same kind |

@@ -10,6 +10,7 @@ First release of Advanced XRay Prism, based on Advanced XRay 2.11.0 for Minecraf
 - Outlines follow each block's real shape, and touching blocks of the same kind share one outline
 - A dark edge behind the outlines keeps them readable on any background
 - Options `outlineShadow`, `mergeOutlines`, `showTargetName`, `showLegend` and `performanceLogging`
+- Options `hudCorner` and `hudOffsetRows` put the indicator and the legend in the top left or top right corner, as many lines down as you like
 - French translation of the new text
 
 ### Changed
