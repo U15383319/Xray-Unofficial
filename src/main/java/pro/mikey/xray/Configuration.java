@@ -9,8 +9,12 @@ public class Configuration
     public static final General general = new General();
     public static final Store store = new Store();
 
+    public enum HudCorner { TOP_LEFT, TOP_RIGHT }
+
     public static class General {
         public final ForgeConfigSpec.BooleanValue showOverlay;
+        public final ForgeConfigSpec.EnumValue<HudCorner> hudCorner;
+        public final ForgeConfigSpec.IntValue hudOffsetRows;
         public final ForgeConfigSpec.DoubleValue outlineThickness;
         public final ForgeConfigSpec.BooleanValue outlineShadow;
         public final ForgeConfigSpec.BooleanValue mergeOutlines;
@@ -22,8 +26,17 @@ public class Configuration
             BUILDER.push("general");
 
             showOverlay = BUILDER
-                    .comment("This allows you hide or show the overlay in the top right of the screen when XRay is enabled")
+                    .comment("This allows you hide or show the overlay in the top corner of the screen when XRay is enabled")
                     .define("showOverlay", true);
+
+            hudCorner = BUILDER
+                    .comment("Which top corner of the screen the overlay and the block legend are drawn in: TOP_LEFT or TOP_RIGHT")
+                    .defineEnum("hudCorner", HudCorner.TOP_LEFT);
+
+            hudOffsetRows = BUILDER
+                    .comment("How many empty lines to leave above the overlay and the block legend, e.g. to make room for",
+                            "another mod's HUD or a minimap in the same corner")
+                    .defineInRange("hudOffsetRows", 0, 0, 30);
 
             outlineThickness = BUILDER
                     .comment("This allows you to set your own outline thickness, I find that 1.0 is perfect but others my",

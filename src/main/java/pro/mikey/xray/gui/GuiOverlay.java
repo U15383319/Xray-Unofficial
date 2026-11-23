@@ -44,20 +44,26 @@ public class GuiOverlay {
         Minecraft mc = Minecraft.getInstance();
         PoseStack stack = event.getPoseStack();
 
-        int legendTop = 4;
+        // The overlay and the legend sit in the configured top corner, below the configured number of empty lines
+        boolean right = Configuration.general.hudCorner.get() == Configuration.HudCorner.TOP_RIGHT;
+        int screenWidth = mc.getWindow().getGuiScaledWidth();
+        int top = 4 + Configuration.general.hudOffsetRows.get() * ROW_HEIGHT;
+
+        int legendTop = top;
         if( Configuration.general.showOverlay.get() ) {
             // Draw Indicator
             RenderSystem.setShaderColor(0, 1F, 0, 1F);
             RenderSystem.setShaderTexture(0, circle);
-            Screen.blit(stack, 5, 5, 0f, 0f, 5, 5, 5, 5);
+            Screen.blit(stack, edge(right, screenWidth, 5, 5), top + 1, 0f, 0f, 5, 5, 5, 5);
             RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
 
-            mc.font.drawShadow(stack, I18n.get("xray.overlay"), 15, 4, 0xffffffff);
-            legendTop = 16;
+            String text = I18n.get("xray.overlay");
+            mc.font.drawShadow(stack, text, edge(right, screenWidth, 15, mc.font.width(text)), top, 0xffffffff);
+            legendTop = top + ROW_HEIGHT;
         }
 
         if( Configuration.general.showLegend.get() )
-            drawLegend(stack, legendTop);
+            drawLegend(stack, legendTop, right, screenWidth);
 
         if( Configuration.general.showTargetName.get() && mc.screen == null )
             drawTarget(stack);
@@ -93,7 +99,7 @@ public class GuiOverlay {
     /**
      * One row per block found around the player: outline colour, icon, name and count, most found first
      */
-    private static void drawLegend(PoseStack stack, int top) {
+    private static void drawLegend(PoseStack stack, int top, boolean right, int screenWidth) {
         List<Render.LegendEntry> legend = Render.getLegend();
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
@@ -104,12 +110,13 @@ public class GuiOverlay {
         for( int i = 0; i < rows; i++ ) {
             Render.LegendEntry row = legend.get(i);
 
-            GuiComponent.fill(stack, 5, y + 1, 7, y + ROW_HEIGHT - 1, 0xFF000000 | row.entry.getColor());
+            int bar = edge(right, screenWidth, 5, 2);
+            GuiComponent.fill(stack, bar, y + 1, bar + 2, y + ROW_HEIGHT - 1, 0xFF000000 | row.entry.getColor());
 
             // Items are drawn with the global model view stack rather than the HUD's pose stack
             PoseStack modelView = RenderSystem.getModelViewStack();
             modelView.pushPose();
-            modelView.translate(9, y + 1, 0);
+            modelView.translate(edge(right, screenWidth, 9, 10), y + 1, 0);
             modelView.scale(0.625f, 0.625f, 1f); // 10px icons
             RenderSystem.applyModelViewMatrix();
             mc.getItemRenderer().renderAndDecorateItem(row.entry.getItemStack(), 0, 0);
@@ -122,17 +129,28 @@ public class GuiOverlay {
         // All text in one draw call, after the bars and icons as those use the same shared buffer
         MultiBufferSource.BufferSource buffers = MultiBufferSource.immediate(Tesselator.getInstance().getBuilder());
         Matrix4f pose = stack.last().pose();
-        font.drawInBatch(I18n.get("xray.legend.area", Controller.getScanWidth() * 16), 5, top + 2, 0xAAAAAA, true, pose, buffers, false, 0, LightTexture.FULL_BRIGHT);
+        String area = I18n.get("xray.legend.area", Controller.getScanWidth() * 16);
+        font.drawInBatch(area, edge(right, screenWidth, 5, font.width(area)), top + 2, 0xAAAAAA, true, pose, buffers, false, 0, LightTexture.FULL_BRIGHT);
         y = rowsTop;
         for( int i = 0; i < rows; i++ ) {
             Render.LegendEntry row = legend.get(i);
-            font.drawInBatch(row.entry.getEntryName() + " ×" + row.count, 21, y + 2, 0xFFFFFF, true, pose, buffers, false, 0, LightTexture.FULL_BRIGHT);
+            String text = row.entry.getEntryName() + " ×" + row.count;
+            font.drawInBatch(text, edge(right, screenWidth, 21, font.width(text)), y + 2, 0xFFFFFF, true, pose, buffers, false, 0, LightTexture.FULL_BRIGHT);
             y += ROW_HEIGHT;
         }
 
+        String more = I18n.get("xray.legend.more", legend.size() - rows);
         if( legend.size() > rows )
-            font.drawInBatch(I18n.get("xray.legend.more", legend.size() - rows), 21, y + 2, 0xAAAAAA, true, pose, buffers, false, 0, LightTexture.FULL_BRIGHT);
+            font.drawInBatch(more, edge(right, screenWidth, 21, font.width(more)), y + 2, 0xAAAAAA, true, pose, buffers, false, 0, LightTexture.FULL_BRIGHT);
 
         buffers.endBatch();
+    }
+
+    /**
+     * Where something {@code width} wide starts that is {@code inset} away from the screen edge of the HUD's corner,
+     * so the right corner is a mirror of the left one
+     */
+    private static int edge(boolean right, int screenWidth, int inset, int width) {
+        return right ? screenWidth - inset - width : inset;
     }
 }
