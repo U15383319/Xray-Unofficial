@@ -39,20 +39,26 @@ public class GuiOverlay {
         Minecraft mc = Minecraft.getInstance();
         MatrixStack stack = event.getMatrixStack();
 
-        int legendTop = 4;
+        // The overlay and the legend sit in the configured top corner, below the configured number of empty lines
+        boolean right = Configuration.general.hudCorner.get() == Configuration.HudCorner.TOP_RIGHT;
+        int screenWidth = mc.getMainWindow().getScaledWidth();
+        int top = 4 + Configuration.general.hudOffsetRows.get() * ROW_HEIGHT;
+
+        int legendTop = top;
         if( Configuration.general.showOverlay.get() ) {
             // Draw Indicator
             RenderSystem.color3f(0, 255, 0);
             mc.getTextureManager().bindTexture(circle);
-            Screen.blit(stack, 5, 5, 0f, 0f, 5, 5, 5, 5);
+            Screen.blit(stack, edge(right, screenWidth, 5, 5), top + 1, 0f, 0f, 5, 5, 5, 5);
             RenderSystem.color4f(1, 1, 1, 1);
 
-            mc.fontRenderer.drawStringWithShadow(stack, I18n.format("xray.overlay"), 15, 4, 0xffffffff);
-            legendTop = 16;
+            String text = I18n.format("xray.overlay");
+            mc.fontRenderer.drawStringWithShadow(stack, text, edge(right, screenWidth, 15, mc.fontRenderer.getStringWidth(text)), top, 0xffffffff);
+            legendTop = top + ROW_HEIGHT;
         }
 
         if( Configuration.general.showLegend.get() )
-            drawLegend(stack, legendTop);
+            drawLegend(stack, legendTop, right, screenWidth);
 
         if( Configuration.general.showTargetName.get() && mc.currentScreen == null )
             drawTarget(stack);
@@ -88,7 +94,7 @@ public class GuiOverlay {
     /**
      * One row per block found around the player: outline colour, icon, name and count, most found first
      */
-    private static void drawLegend(MatrixStack stack, int top) {
+    private static void drawLegend(MatrixStack stack, int top, boolean right, int screenWidth) {
         List<Render.LegendEntry> legend = Render.getLegend();
         Minecraft mc = Minecraft.getInstance();
         FontRenderer font = mc.fontRenderer;
@@ -96,27 +102,42 @@ public class GuiOverlay {
         // The area of the last scan first, so the counts aren't read as what's on screen
         Region area = Controller.getScanArea();
         if( area != null )
-            font.drawStringWithShadow(stack, I18n.format("xray.legend.area", area.maxX - area.minX + 1, area.minY, area.maxY), 5, top + 2, 0xAAAAAA);
+        {
+            String text = I18n.format("xray.legend.area", area.maxX - area.minX + 1, area.minY, area.maxY);
+            font.drawStringWithShadow(stack, text, edge(right, screenWidth, 5, font.getStringWidth(text)), top + 2, 0xAAAAAA);
+        }
 
         int rows = Math.min(legend.size(), LEGEND_ROWS);
         int y = top + ROW_HEIGHT;
         for( int i = 0; i < rows; i++ ) {
             Render.LegendEntry row = legend.get(i);
 
-            AbstractGui.fill(stack, 5, y + 1, 7, y + ROW_HEIGHT - 1, 0xFF000000 | row.entry.getColor());
+            int bar = edge(right, screenWidth, 5, 2);
+            AbstractGui.fill(stack, bar, y + 1, bar + 2, y + ROW_HEIGHT - 1, 0xFF000000 | row.entry.getColor());
 
             // Items are drawn with the global matrix rather than the HUD's matrix stack
             RenderSystem.pushMatrix();
-            RenderSystem.translatef(9, y + 1, 0);
+            RenderSystem.translatef(edge(right, screenWidth, 9, 10), y + 1, 0);
             RenderSystem.scalef(0.625f, 0.625f, 1f); // 10px icons
             mc.getItemRenderer().renderItemAndEffectIntoGUI(row.entry.getItemStack(), 0, 0);
             RenderSystem.popMatrix();
 
-            font.drawStringWithShadow(stack, row.entry.getEntryName() + " ×" + row.count, 21, y + 2, 0xFFFFFF);
+            String text = row.entry.getEntryName() + " ×" + row.count;
+            font.drawStringWithShadow(stack, text, edge(right, screenWidth, 21, font.getStringWidth(text)), y + 2, 0xFFFFFF);
             y += ROW_HEIGHT;
         }
 
-        if( legend.size() > rows )
-            font.drawStringWithShadow(stack, I18n.format("xray.legend.more", legend.size() - rows), 21, y + 2, 0xAAAAAA);
+        if( legend.size() > rows ) {
+            String more = I18n.format("xray.legend.more", legend.size() - rows);
+            font.drawStringWithShadow(stack, more, edge(right, screenWidth, 21, font.getStringWidth(more)), y + 2, 0xAAAAAA);
+        }
+    }
+
+    /**
+     * Where something {@code width} wide starts that is {@code inset} away from the screen edge of the HUD's corner,
+     * so the right corner is a mirror of the left one
+     */
+    private static int edge(boolean right, int screenWidth, int inset, int width) {
+        return right ? screenWidth - inset - width : inset;
     }
 }
