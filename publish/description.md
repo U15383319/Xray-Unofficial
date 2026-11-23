@@ -50,6 +50,8 @@ In `config/advanced_xray.cfg`:
 | Setting | Default | What it does |
 |---|---|---|
 | Show XRay overlay | on | The "XRay Active" indicator |
+| HUD corner | TOP_LEFT | Top corner for the indicator and the legend: `TOP_LEFT` or `TOP_RIGHT` |
+| HUD offset rows | 0 | Empty lines above the indicator and the legend, e.g. to make room for a minimap |
 | Show block legend | on | The list of found blocks |
 | Show looked-at block name | on | The highlight and name of the blocks under the crosshair |
 | Merge touching outlines | on | One outline around touching blocks of the same kind |

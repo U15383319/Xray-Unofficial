@@ -10,6 +10,7 @@ First release of Advanced XRay Prism, based on Advanced XRay 2.0.0 for Minecraft
 - Outlines follow each block's real shape, and touching blocks of the same kind share one outline
 - A dark edge behind the outlines keeps them readable on any background
 - Options "Outline shadow", "Merge touching outlines", "Show looked-at block name", "Show block legend" and "Performance logging"
+- Options "HUD corner" and "HUD offset rows" put the indicator and the legend in the top left or top right corner, as many lines down as you like
 - French translation of the new text
 
 ### Changed

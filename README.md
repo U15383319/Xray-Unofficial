@@ -39,7 +39,7 @@ Both keys can be changed in *Options → Controls*.
 
 In the menu, add a block from your hand, the block you're looking at, or a searchable list. It gets an automatic colour you can keep or change; click a block in the list to turn it on or off, and shift-click it to change its name or colour.
 
-The settings (overlay, legend, target name, merged outlines, outline edge and thickness) are in `config/xray-client.toml`, or `config/advanced_xray.cfg` on 1.12.2. Each branch's [`publish/description.md`](publish/description.md) lists them.
+The settings (overlay, legend and their corner and offset, target name, merged outlines, outline edge and thickness) are in `config/xray-client.toml`, or `config/advanced_xray.cfg` on 1.12.2. Each branch's [`publish/description.md`](publish/description.md) lists them.
 
 ## Scan area
 

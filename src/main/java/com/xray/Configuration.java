@@ -17,8 +17,22 @@ public class Configuration
     public static int radius = 3;
 
     @Config.Name("Show XRay overlay")
-    @Config.Comment("This allows you hide or show the overlay in the top right of the screen when XRay is enabled")
+    @Config.Comment("This allows you hide or show the overlay in the top corner of the screen when XRay is enabled")
     public static boolean showOverlay = true;
+
+    public enum HudCorner { TOP_LEFT, TOP_RIGHT }
+
+    @Config.Name("HUD corner")
+    @Config.Comment("Which top corner of the screen the overlay and the block legend are drawn in: TOP_LEFT or TOP_RIGHT")
+    public static HudCorner hudCorner = HudCorner.TOP_LEFT;
+
+    @Config.Name("HUD offset rows")
+    @Config.Comment({
+            "How many empty lines to leave above the overlay and the block legend, e.g. to make room for",
+            "another mod's HUD or a minimap in the same corner"
+    })
+    @Config.RangeInt(min = 0, max = 30)
+    public static int hudOffsetRows = 0;
 
     @Config.Name("Fading Affect")
     @Config.Comment({
