@@ -4,9 +4,9 @@
 // If you wish to use the default helper methods, uncomment the line below
 // apply from: 'gradle/scripts/helpers.gradle'
 
-// Same jar name as the other versions' branches: advanced-xray-forge-1.12.2-<mod version>-build.<CI run>.jar.
+// Same jar name as the other versions' branches: advanced-xray-prism-forge-1.12.2-<mod version>.jar.
 // Only the file name; the version shown in game stays mod_version (mcmod.info, Tags).
 base {
-    archivesName.set('advanced-xray-forge')
+    archivesName.set('advanced-xray-prism-forge')
 }
-version = "1.12.2-${project.property('mod_version')}-build.${System.getenv('GITHUB_RUN_NUMBER') ?: 9999}"
+version = "1.12.2-${project.property('mod_version')}"
