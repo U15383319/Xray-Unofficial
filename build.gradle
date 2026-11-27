@@ -20,7 +20,7 @@ apply plugin: 'maven-publish'
 
 version = mod_version
 group= "pro.mikey.xray"
-archivesBaseName = "advanced-xray-forge-${game_version}"
+archivesBaseName = "advanced-xray-prism-forge-${game_version}"
 
 // Develop and run on Java 11, but keep the jar loadable on Java 8, the launcher's default for 1.16.5
 java.toolchain.languageVersion = JavaLanguageVersion.of(11)
